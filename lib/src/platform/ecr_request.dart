@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../model/ecr_amount.dart';
 import '../model/ecr_config.dart';
+import '../model/ecr_custom_field.dart';
 import '../model/ecr_transport.dart';
 import 'ecr_channel_contract.dart';
 
@@ -25,6 +26,7 @@ final class EcrRequest {
     this.merchantReference = '',
     this.originalMerchantReference = '',
     this.receiptImage,
+    this.customFields = const <EcrCustomField>[],
   });
 
   /// Client-generated handle, so a cancel can name this call.
@@ -72,6 +74,10 @@ final class EcrRequest {
   /// PNG/JPEG bytes for [EcrMethods.printReceipt]. Null on every other call.
   final Uint8List? receiptImage;
 
+  /// Labelled lines for a sale's receipt, already checked and with their
+  /// labels trimmed. Empty on every other call.
+  final List<EcrCustomField> customFields;
+
   /// The argument map as it crosses the channel.
   ///
   /// Amounts go as a decimal string in major units. The host converts to minor
@@ -103,6 +109,15 @@ final class EcrRequest {
         EcrArgs.merchantReference: merchantReference,
         EcrArgs.originalMerchantReference: originalMerchantReference,
         EcrArgs.receiptImage: receiptImage,
+        // A list, in order — a map keyed by label would lose the order on a
+        // HashMap or NSDictionary, and the order is what gets printed.
+        EcrArgs.customFields: <Map<String, String>>[
+          for (final EcrCustomField field in customFields)
+            <String, String>{
+              EcrCustomFieldKeys.label: field.label,
+              EcrCustomFieldKeys.value: field.value,
+            },
+        ],
       };
 
   @override

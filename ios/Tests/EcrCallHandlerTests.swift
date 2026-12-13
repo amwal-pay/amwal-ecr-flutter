@@ -44,6 +44,7 @@ final class EcrCallHandlerTests: XCTestCase {
         var lastOriginalTerminalId: String?
         var lastMerchantReference: String?
         var lastOriginalReference: String?
+        var lastCustomFields: [EcrCustomField]?
 
         /// Held open so a test can cancel while the terminal has the request.
         var gate: DispatchSemaphore?
@@ -69,9 +70,14 @@ final class EcrCallHandlerTests: XCTestCase {
             )
         }
 
-        func sale(amount: Decimal, merchantReference: String) throws -> EcrResult {
+        func sale(
+            amount: Decimal,
+            merchantReference: String,
+            customFields: [EcrCustomField]
+        ) throws -> EcrResult {
             lastAmount = amount
             lastMerchantReference = merchantReference
+            lastCustomFields = customFields
             record("sale")
             return result
         }
@@ -271,6 +277,60 @@ final class EcrCallHandlerTests: XCTestCase {
         XCTAssertEqual(EcrOutcomes.approved, reply.result()[EcrResultKeys.outcome] as? String)
     }
 
+    func testASalesCustomFieldsReachTheTerminalInTheOrderSent() {
+        let terminal = FakeTerminal()
+        let reply = RecordingReply()
+        var arguments = args()
+        arguments[EcrArgs.customFields] = [
+            [EcrCustomFieldKeys.label: "Waiter", EcrCustomFieldKeys.value: "Ali"],
+            [EcrCustomFieldKeys.label: "Table", EcrCustomFieldKeys.value: "12"],
+            [EcrCustomFieldKeys.label: "Note", EcrCustomFieldKeys.value: ""],
+        ]
+
+        handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+        wait(for: [reply.answered], timeout: 2)
+
+        XCTAssertEqual(
+            [
+                EcrCustomField(label: "Waiter", value: "Ali"),
+                EcrCustomField(label: "Table", value: "12"),
+                EcrCustomField(label: "Note", value: ""),
+            ],
+            terminal.lastCustomFields
+        )
+        XCTAssertEqual(1, reply.answerCount)
+    }
+
+    func testASaleWithNoCustomFieldsSendsNone() {
+        let terminal = FakeTerminal()
+        let reply = RecordingReply()
+
+        // An older Dart side sends no key at all.
+        handler(for: terminal).handle(method: EcrMethods.sale, arguments: args(), reply: reply)
+        wait(for: [reply.answered], timeout: 2)
+
+        XCTAssertEqual([], terminal.lastCustomFields)
+    }
+
+    func testMalformedCustomFieldsAreRefusedBeforeAnythingIsSent() {
+        let bad: [Any] = [
+            ["Table": "12"],
+            ["Table=12"],
+            [[EcrCustomFieldKeys.value: "12"]],
+        ]
+        for value in bad {
+            let terminal = FakeTerminal()
+            let reply = RecordingReply()
+            var arguments = args()
+            arguments[EcrArgs.customFields] = value
+
+            handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+
+            XCTAssertTrue(terminal.calls.isEmpty, "\(value)")
+            XCTAssertEqual(EcrErrorCodes.invalidArgument, reply.errors.first?.0, "\(value)")
+        }
+    }
+
     func testTheAmountArrivesAsAnExactDecimalNotADouble() {
         let terminal = FakeTerminal()
         let reply = RecordingReply()
@@ -394,15 +454,33 @@ final class EcrCallHandlerTests: XCTestCase {
         XCTAssertEqual(EcrOutcomes.idle, reply.result()[EcrResultKeys.outcome] as? String)
     }
 
-    func testCloseReceiptOverWebServiceIsRefusedWithoutTouchingTheTerminal() {
+    /// Web Service closes the receipt too: it posts `/Ecr/closeReceipt`.
+    func testCloseReceiptOverWebServiceAsksTheTerminal() {
         let terminal = FakeTerminal()
         let reply = RecordingReply()
 
         handler(for: terminal).handle(
             method: EcrMethods.closeReceipt,
-            arguments: args(transport: "webService"),
+            arguments: args(transport: "webService", merchantReference: "after-sale"),
             reply: reply
         )
+        wait(for: [reply.answered], timeout: 2)
+
+        XCTAssertEqual(["closeReceipt"], terminal.calls)
+        XCTAssertEqual("after-sale", terminal.lastMerchantReference)
+        XCTAssertEqual(EcrOutcomes.idle, reply.result()[EcrResultKeys.outcome] as? String)
+    }
+
+    func testCloseReceiptOverAppToAppIsRefusedWithoutTouchingTheTerminal() {
+        let terminal = FakeTerminal()
+        let reply = RecordingReply()
+
+        handler(for: terminal).handle(
+            method: EcrMethods.closeReceipt,
+            arguments: args(transport: "app_to_app"),
+            reply: reply
+        )
+        wait(for: [reply.answered], timeout: 2)
 
         XCTAssertTrue(terminal.calls.isEmpty)
         let failure = reply.result()[EcrResultKeys.failure] as? [String: Any]

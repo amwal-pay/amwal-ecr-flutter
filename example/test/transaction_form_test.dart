@@ -62,4 +62,110 @@ void main() {
       expect(request?.merchantReference, '');
     });
   });
+  group('TransactionFormState sale custom fields', () {
+    TransactionFormState saleWith(List<EcrCustomField> fields) =>
+        TransactionFormState(amountDigits: '1500', customFields: fields);
+
+    test('are sent in order, labels trimmed, values as typed', () {
+      final (TransactionFormState form, TransactionRequest? request) =
+          saleWith(const <EcrCustomField>[
+        EcrCustomField(label: ' Waiter ', value: 'Ali'),
+        EcrCustomField(label: 'Table', value: ' 12 '),
+      ]).validated('TW1');
+
+      expect(form.errors.customFields, isNull);
+      expect(request?.customFields, const <EcrCustomField>[
+        EcrCustomField(label: 'Waiter', value: 'Ali'),
+        EcrCustomField(label: 'Table', value: ' 12 '),
+      ]);
+    });
+
+    test('blank rows are skipped; none filled sends none', () {
+      final (TransactionFormState form, TransactionRequest? request) =
+          saleWith(const <EcrCustomField>[
+        EcrCustomField(label: '  ', value: ''),
+      ]).validated('TW1');
+
+      expect(form.errors.customFields, isNull);
+      expect(request?.customFields, isEmpty);
+    });
+
+    test('an empty value is allowed', () {
+      final (_, TransactionRequest? request) = saleWith(
+        const <EcrCustomField>[EcrCustomField(label: 'Note', value: '')],
+      ).validated('TW1');
+
+      expect(request?.customFields, hasLength(1));
+    });
+
+    test('a value with no label is refused, naming the row', () {
+      final (TransactionFormState form, TransactionRequest? request) =
+          saleWith(const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '12'),
+        EcrCustomField(label: '', value: 'Ali'),
+      ]).validated('TW1');
+
+      expect(form.errors.customFields, startsWith('Custom field 2'));
+      expect(request, isNull);
+    });
+
+    test('the plugin rules are refused before sending', () {
+      for (final List<EcrCustomField> bad in <List<EcrCustomField>>[
+        <EcrCustomField>[EcrCustomField(label: 'x' * 51, value: '1')],
+        <EcrCustomField>[EcrCustomField(label: 'Note', value: 'y' * 251)],
+        const <EcrCustomField>[EcrCustomField(label: 'a&b', value: '1')],
+        const <EcrCustomField>[EcrCustomField(label: 'Note', value: 'a=b')],
+        const <EcrCustomField>[EcrCustomField(label: 'Note', value: 'a\nb')],
+        const <EcrCustomField>[
+          EcrCustomField(label: 'Table', value: '1'),
+          EcrCustomField(label: 'Table ', value: '2'),
+        ],
+        <EcrCustomField>[
+          for (int i = 0; i < 11; i++)
+            EcrCustomField(label: 'L$i', value: '$i'),
+        ],
+      ]) {
+        final (TransactionFormState form, TransactionRequest? request) =
+            saleWith(bad).validated('TW1');
+        expect(form.errors.customFields, isNotNull, reason: '$bad');
+        expect(request, isNull, reason: '$bad');
+      }
+    });
+
+    test('are a sale\'s only', () {
+      expect(TransactionFormState().showCustomFields, isTrue);
+      expect(
+        TransactionFormState(type: EcrTransactionType.refund).showCustomFields,
+        isFalse,
+      );
+      final (_, TransactionRequest? request) = TransactionFormState(
+        type: EcrTransactionType.voidTransaction,
+        receiptNumber: '12',
+        customFields: const <EcrCustomField>[
+          EcrCustomField(label: 'Table', value: '12'),
+        ],
+      ).validated('TW1');
+      expect(request?.customFields, isEmpty);
+    });
+
+    test('are not sent, nor checked, for an app-to-app terminal', () {
+      final (TransactionFormState form, TransactionRequest? request) =
+          saleWith(const <EcrCustomField>[
+        EcrCustomField(label: 'a&b', value: '1'),
+      ]).validated('TW1', allowCustomFields: false);
+
+      expect(form.errors.customFields, isNull);
+      expect(request?.customFields, isEmpty);
+    });
+
+    test('at most ten rows can be added', () {
+      expect(saleWith(const <EcrCustomField>[]).canAddCustomField, isTrue);
+      expect(
+        saleWith(<EcrCustomField>[
+          for (int i = 0; i < 10; i++) EcrCustomField(label: 'L$i', value: ''),
+        ]).canAddCustomField,
+        isFalse,
+      );
+    });
+  });
 }

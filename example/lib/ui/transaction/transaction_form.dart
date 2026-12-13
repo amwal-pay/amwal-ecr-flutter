@@ -22,6 +22,7 @@ class TransactionFormState {
     this.lookUpByReference = false,
     this.originalReference = '',
     this.merchantReference = '',
+    this.customFields = const <EcrCustomField>[],
     this.errors = const FormErrors(),
   }) : originalDate = originalDate ?? DateTime.now();
 
@@ -50,6 +51,10 @@ class TransactionFormState {
   /// Optional reference for a new sale; blank lets the SDK generate one.
   final String merchantReference;
 
+  /// Rows of the sale's custom-fields editor, as typed — labels untrimmed,
+  /// blank rows included. [validated] drops the blank rows and checks the rest.
+  final List<EcrCustomField> customFields;
+
   final FormErrors errors;
 
   bool get showOtherTerminalSwitch => type.allowsOtherTerminal;
@@ -60,6 +65,14 @@ class TransactionFormState {
 
   /// Optional till reference for a new sale.
   bool get showMerchantReference => type == EcrTransactionType.sale;
+
+  /// Custom receipt fields are a sale's only. The screen also hides them for
+  /// an app-to-app terminal, which ignores them.
+  bool get showCustomFields => type == EcrTransactionType.sale;
+
+  /// Whether another custom-field row may be added.
+  bool get canAddCustomField =>
+      customFields.length < EcrCustomField.maxFields;
 
   bool get looksUpByReference => showReferenceSwitch && lookUpByReference;
 
@@ -96,6 +109,7 @@ class TransactionFormState {
     bool? lookUpByReference,
     String? originalReference,
     String? merchantReference,
+    List<EcrCustomField>? customFields,
     FormErrors? errors,
   }) =>
       TransactionFormState(
@@ -108,12 +122,19 @@ class TransactionFormState {
         lookUpByReference: lookUpByReference ?? this.lookUpByReference,
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
+        customFields: customFields ?? this.customFields,
         errors: errors ?? this.errors,
       );
 
   /// Validates and returns what to send, or the same state carrying the reasons
   /// it cannot be sent.
-  (TransactionFormState, TransactionRequest?) validated(String terminalSerial) {
+  ///
+  /// [allowCustomFields] is false for an app-to-app terminal: the editor is
+  /// hidden there and nothing it held is sent.
+  (TransactionFormState, TransactionRequest?) validated(
+    String terminalSerial, {
+    bool allowCustomFields = true,
+  }) {
     final EcrAmount amount = AmountLimits.amountOf(amountDigits);
 
     final String? amountError = switch (null) {
@@ -140,6 +161,13 @@ class TransactionFormState {
         ? _merchantReferenceError(merchantReference)
         : null;
 
+    final bool sendsCustomFields = showCustomFields && allowCustomFields;
+    final List<EcrCustomField> filledCustomFields = sendsCustomFields
+        ? _filled(customFields)
+        : const <EcrCustomField>[];
+    final String? customFieldsError =
+        sendsCustomFields ? _customFieldsError(filledCustomFields) : null;
+
     final String? terminalError =
         showOriginalTerminal && originalTerminalId.trim().isEmpty
             ? 'Enter the terminal the original was taken on'
@@ -151,6 +179,7 @@ class TransactionFormState {
       originalTerminalId: terminalError,
       originalReference: referenceError,
       merchantReference: merchantRefError,
+      customFields: customFieldsError,
     );
     if (validationErrors.any) {
       return (copyWith(errors: validationErrors), null);
@@ -174,8 +203,48 @@ class TransactionFormState {
         merchantReference: looksUpByReference
             ? ''
             : (showMerchantReference ? merchantReference.trim() : ''),
+        customFields: <EcrCustomField>[
+          for (final EcrCustomField field in filledCustomFields)
+            EcrCustomField(label: field.label.trim(), value: field.value),
+        ],
       ),
     );
+  }
+
+  /// The rows the operator filled in; a row left entirely blank is skipped.
+  static List<EcrCustomField> _filled(List<EcrCustomField> rows) =>
+      <EcrCustomField>[
+        for (final EcrCustomField row in rows)
+          if (row.label.trim().isNotEmpty || row.value.isNotEmpty) row,
+      ];
+
+  /// The same rules `EcrTerminal.sale` enforces, said in the operator's terms
+  /// and naming the row (1-based, among the filled rows).
+  static String? _customFieldsError(List<EcrCustomField> fields) {
+    if (fields.length > EcrCustomField.maxFields) {
+      return 'At most ${EcrCustomField.maxFields} custom fields';
+    }
+    final RegExp forbidden = RegExp(r'[&=\x00-\x1F\x7F]');
+    final Set<String> labels = <String>{};
+    for (int i = 0; i < fields.length; i++) {
+      final String row = 'Custom field ${i + 1}';
+      final String label = fields[i].label.trim();
+      final String value = fields[i].value;
+      if (label.isEmpty) return '$row: enter a label';
+      if (label.length > EcrCustomField.maxLabelLength) {
+        return '$row: a label is at most '
+            '${EcrCustomField.maxLabelLength} characters';
+      }
+      if (value.length > EcrCustomField.maxValueLength) {
+        return '$row: a value is at most '
+            '${EcrCustomField.maxValueLength} characters';
+      }
+      if (forbidden.hasMatch(label) || forbidden.hasMatch(value)) {
+        return "$row: no '&', '=' or line breaks";
+      }
+      if (!labels.add(label)) return '$row: "$label" is already used';
+    }
+    return null;
   }
 
   static String? _merchantReferenceError(String value) {
@@ -200,6 +269,7 @@ class FormErrors {
     this.originalTerminalId,
     this.originalReference,
     this.merchantReference,
+    this.customFields,
   });
 
   final String? amount;
@@ -208,10 +278,14 @@ class FormErrors {
   final String? originalReference;
   final String? merchantReference;
 
+  /// The first custom-field row that cannot be sent, and why.
+  final String? customFields;
+
   bool get any =>
       amount != null ||
       receiptNumber != null ||
       originalTerminalId != null ||
       originalReference != null ||
-      merchantReference != null;
+      merchantReference != null ||
+      customFields != null;
 }

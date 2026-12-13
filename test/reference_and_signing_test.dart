@@ -181,6 +181,209 @@ void main() {
     });
   });
 
+  group("a sale's custom fields", () {
+    EcrCustomField field(String label, [String value = 'v']) =>
+        EcrCustomField(label: label, value: value);
+
+    test('cross the channel as a list of label/value maps, in order', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).sale(
+        EcrAmount.parse('1.500'),
+        customFields: const <EcrCustomField>[
+          EcrCustomField(label: 'Waiter', value: 'Ali'),
+          EcrCustomField(label: 'Table', value: '12'),
+          EcrCustomField(label: 'Note', value: ''),
+        ],
+      );
+
+      // A list, not a map keyed by label: a HashMap or NSDictionary on the
+      // other side would lose the order, and the order is what gets printed.
+      expect(
+        host.argumentsOf(EcrMethods.sale)[EcrArgs.customFields],
+        <Object?>[
+          <Object?, Object?>{'label': 'Waiter', 'value': 'Ali'},
+          <Object?, Object?>{'label': 'Table', 'value': '12'},
+          <Object?, Object?>{'label': 'Note', 'value': ''},
+        ],
+      );
+    });
+
+    test('are an empty list when none are given', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).sale(EcrAmount.parse('1.500'));
+
+      expect(
+        host.argumentsOf(EcrMethods.sale)[EcrArgs.customFields],
+        isEmpty,
+      );
+    });
+
+    test('labels are trimmed and values are sent as given', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).startSale(
+        EcrAmount.parse('1.500'),
+        customFields: <EcrCustomField>[field('  Table ', ' 12 ')],
+      ).result;
+
+      expect(
+        host.argumentsOf(EcrMethods.sale)[EcrArgs.customFields],
+        <Object?>[
+          <Object?, Object?>{'label': 'Table', 'value': ' 12 '},
+        ],
+      );
+    });
+
+    test('accept the limits exactly', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).sale(
+        EcrAmount.parse('1.500'),
+        customFields: <EcrCustomField>[
+          for (int i = 0; i < EcrCustomField.maxFields - 1; i++) field('L$i'),
+          field(
+            'x' * EcrCustomField.maxLabelLength,
+            'y' * EcrCustomField.maxValueLength,
+          ),
+        ],
+      );
+
+      expect(host.calls, hasLength(1));
+    });
+
+    test('the limits are the contract\'s', () {
+      expect(EcrCustomField.maxFields, 10);
+      expect(EcrCustomField.maxLabelLength, 50);
+      expect(EcrCustomField.maxValueLength, 250);
+    });
+
+    test(
+        'any that break a rule are refused before anything is sent, naming '
+        'the rule', () {
+      final EcrTerminal terminal = terminalWith(EcrConfig());
+      final Map<String, List<EcrCustomField>> cases =
+          <String, List<EcrCustomField>>{
+        'customFields: at most 10 fields': <EcrCustomField>[
+          for (int i = 0; i < 11; i++) field('L$i'),
+        ],
+        'customFields[0].label: must not be empty': <EcrCustomField>[
+          field('   '),
+        ],
+        'customFields[1].label: at most 50 characters': <EcrCustomField>[
+          field('ok'),
+          field('x' * 51),
+        ],
+        'customFields[0].value: at most 250 characters': <EcrCustomField>[
+          field('Note', 'y' * 251),
+        ],
+        "customFields[0].label: must not contain '&'": <EcrCustomField>[
+          field('a&b'),
+        ],
+        "customFields[0].label: must not contain '&', '='": <EcrCustomField>[
+          field('a=b'),
+        ],
+        "customFields[0].value: must not contain '&'": <EcrCustomField>[
+          field('Note', 'x=1'),
+        ],
+        'customFields[0].value: must not contain': <EcrCustomField>[
+          field('Note', 'line\nbreak'),
+        ],
+        'customFields[0].label: must not contain': <EcrCustomField>[
+          field('Tab\there'),
+        ],
+        'customFields[0].value: must not contain ': <EcrCustomField>[
+          field('Note', 'del\u007F'),
+        ],
+        'customFields[1].label: "Table" is already used': <EcrCustomField>[
+          field('Table'),
+          field(' Table'),
+        ],
+      };
+      for (final MapEntry<String, List<EcrCustomField>> c in cases.entries) {
+        expect(
+          () => terminal.sale(EcrAmount.parse('1.000'), customFields: c.value),
+          throwsA(
+            isA<EcrArgumentError>().having(
+              (EcrArgumentError e) => e.message,
+              'message',
+              startsWith(c.key),
+            ),
+          ),
+          reason: c.key,
+        );
+      }
+      expect(host.calls, isEmpty);
+    });
+
+    test('labels differing only in case are distinct', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).sale(
+        EcrAmount.parse('1.500'),
+        customFields: <EcrCustomField>[field('Table'), field('table')],
+      );
+
+      expect(host.calls, hasLength(1));
+    });
+
+    test('lengths count UTF-16 code units', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+      // 25 emoji are 50 code units: exactly the label limit.
+      final String emoji = '\u{1F600}' * 25;
+
+      await terminalWith(EcrConfig()).sale(
+        EcrAmount.parse('1.500'),
+        customFields: <EcrCustomField>[field(emoji, 'طاولة ١٢')],
+      );
+      expect(host.calls, hasLength(1));
+
+      expect(
+        () => terminalWith(EcrConfig()).sale(
+          EcrAmount.parse('1.500'),
+          customFields: <EcrCustomField>[field('$emoji!')],
+        ),
+        throwsA(isA<EcrArgumentError>()),
+      );
+    });
+
+    test('are a sale\'s only: any other type refuses them', () {
+      final EcrTerminal terminal = terminalWith(EcrConfig());
+
+      expect(
+        () => terminal.run(
+          EcrTransactionType.refund,
+          amount: EcrAmount.parse('1.000'),
+          receiptNumber: '12',
+          transactionDate: '20260809',
+          customFields: <EcrCustomField>[field('Table')],
+        ),
+        throwsA(isA<EcrArgumentError>()),
+      );
+      expect(
+        () => terminal.run(
+          EcrTransactionType.voidTransaction,
+          receiptNumber: '12',
+          customFields: <EcrCustomField>[field('Table')],
+        ),
+        throwsA(isA<EcrArgumentError>()),
+      );
+      expect(host.calls, isEmpty);
+    });
+
+    test('a value object: equal when label and value are', () {
+      expect(
+        const EcrCustomField(label: 'a', value: 'b'),
+        const EcrCustomField(label: 'a', value: 'b'),
+      );
+      expect(
+        const EcrCustomField(label: 'a', value: 'b'),
+        isNot(const EcrCustomField(label: 'a', value: 'c')),
+      );
+    });
+  });
+
   group('looking a transaction up by its reference', () {
     Map<String, Object?> foundPayload({String status = 'Approved'}) =>
         <String, Object?>{

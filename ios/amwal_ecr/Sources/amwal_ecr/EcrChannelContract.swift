@@ -35,6 +35,17 @@ enum EcrArgs {
     static let merchantReference = "merchantReference"
     static let originalMerchantReference = "originalMerchantReference"
     static let receiptImage = "receiptImage"
+    /// A sale's custom fields: a list of `{label, value}` maps
+    /// (`EcrCustomFieldKeys`), in print order. A list rather than a map, so the
+    /// order survives the channel (`NSDictionary` would lose it). Empty when
+    /// there are none.
+    static let customFields = "customFields"
+}
+
+/// Keys inside each entry of `EcrArgs.customFields`.
+enum EcrCustomFieldKeys {
+    static let label = "label"
+    static let value = "value"
 }
 
 /// Keys in the map returned by `printReceipt`.

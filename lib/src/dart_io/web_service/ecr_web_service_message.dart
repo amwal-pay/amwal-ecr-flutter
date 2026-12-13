@@ -1,6 +1,8 @@
 import '../../model/ecr_config.dart';
+import '../../model/ecr_custom_field.dart';
 import '../../model/ecr_errors.dart';
 import '../../model/ecr_transaction_type.dart';
+import '../ecr_custom_field_wire.dart';
 import '../ecr_environment_urls.dart';
 import '../ecr_message.dart';
 import '../web_service_secure_hash.dart';
@@ -25,6 +27,8 @@ abstract final class EcrWebServiceMessage {
     /// Set for inquiry-by-reference; ignored for stan-based inquiry.
     String originalMerchantReference = '',
     String merchantReference = '',
+    /// Sale only; ignored for every other type. Left out when empty.
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
     String transactionDateTime = '',
     DateTime? now,
   }) {
@@ -83,6 +87,9 @@ abstract final class EcrWebServiceMessage {
       case EcrTransactionType.sale:
         body['amount'] =
             (amountMinorUnits ?? 0).toString().padLeft(12, '0');
+        // Before signing, so secureHashValue covers it.
+        final String? customField = encodeCustomFields(customFields);
+        if (customField != null) body[customFieldWireKey] = customField;
       case EcrTransactionType.voidTransaction:
         body['stan'] = EcrMessage.paddedStan(stan);
         body['originalMerchantReference'] = reference;

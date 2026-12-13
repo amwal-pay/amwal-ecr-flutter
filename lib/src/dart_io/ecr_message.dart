@@ -2,8 +2,10 @@ import 'dart:math';
 
 import '../model/ecr_amount.dart';
 import '../model/ecr_config.dart';
+import '../model/ecr_custom_field.dart';
 import '../model/ecr_errors.dart';
 import '../model/ecr_transaction_type.dart';
+import 'ecr_custom_field_wire.dart';
 import 'secure_hash.dart';
 
 /// A Wi-Fi ECR request as it goes on the wifi.
@@ -52,6 +54,7 @@ final class EcrMessage {
     String originalDate = '',
     String originalReference = '',
     String merchantReference = '',
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
     DateTime? now,
   }) {
     final String reference = resolveMerchantReference(merchantReference);
@@ -80,6 +83,14 @@ final class EcrMessage {
     if (!type.movesMoney && originalReference.trim().isNotEmpty) {
       body['originalMerchantReference'] =
           resolveMerchantReference(originalReference);
+    }
+    // A sale's only, and before signing: it is a top-level string, so the
+    // signature covers it like any other field.
+    final String? customField = type == EcrTransactionType.sale
+        ? encodeCustomFields(customFields)
+        : null;
+    if (customField != null) {
+      body[customFieldWireKey] = customField;
     }
     if (config.signsMessages) {
       body['nonce'] = SecureHash.newNonce();

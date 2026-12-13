@@ -3,6 +3,7 @@ import 'package:amwal_ecr/src/dart_io/ecr_environment_urls.dart';
 import 'package:amwal_ecr/src/dart_io/web_service/ecr_web_service_http.dart';
 import 'package:amwal_ecr/src/dart_io/web_service/ecr_web_service_message.dart';
 import 'package:amwal_ecr/src/dart_io/web_service/web_service_ecr_client.dart';
+import 'package:amwal_ecr/src/dart_io/web_service_secure_hash.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -123,6 +124,81 @@ void main() {
         'transactionDateTime': '20261026120000',
         'requestDateTime': '20261026120000',
       });
+    });
+
+    (String, Map<String, Object?>) wsBuild(
+      EcrTransactionType type, {
+      List<EcrCustomField> customFields = const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '12'),
+        EcrCustomField(label: 'Waiter', value: 'Ali'),
+      ],
+      String secureHashKey = '',
+    }) =>
+        EcrWebServiceMessage.build(
+          type: type,
+          merchantId: 8899,
+          terminalId: 999,
+          terminalSerial: 'QQW',
+          secureHashKey: secureHashKey,
+          amountMinorUnits: 1500,
+          stan: '8',
+          originalTransactionDate: '20260826',
+          merchantReference: 'ORD-1001',
+          transactionDateTime: '20260826120654',
+          customFields: customFields,
+        );
+
+    test('sale carries customField as an ordered JSON object string', () {
+      expect(
+        wsBuild(EcrTransactionType.sale).$2['customField'],
+        '{"Table":"12","Waiter":"Ali"}',
+      );
+    });
+
+    test('sale with no custom fields leaves the key out', () {
+      expect(
+        wsBuild(
+          EcrTransactionType.sale,
+          customFields: const <EcrCustomField>[],
+        ).$2.containsKey('customField'),
+        isFalse,
+      );
+    });
+
+    test('customField is a sale\'s only', () {
+      for (final EcrTransactionType type in <EcrTransactionType>[
+        EcrTransactionType.refund,
+        EcrTransactionType.voidTransaction,
+        EcrTransactionType.inquiry,
+        EcrTransactionType.settlement,
+      ]) {
+        expect(
+          wsBuild(type).$2.containsKey('customField'),
+          isFalse,
+          reason: type.name,
+        );
+      }
+    });
+
+    test('customField is covered by secureHashValue', () {
+      const String key =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      final Map<String, Object?> body =
+          wsBuild(EcrTransactionType.sale, secureHashKey: key).$2;
+      expect(
+        WebServiceSecureHash.payloadString(body),
+        contains('customField={"Table":"12","Waiter":"Ali"}'),
+      );
+      expect(
+        body[WebServiceSecureHash.field],
+        WebServiceSecureHash.signBody(body, key),
+      );
+      final Map<String, Object?> tampered = Map<String, Object?>.of(body)
+        ..['customField'] = '{"Table":"13","Waiter":"Ali"}';
+      expect(
+        WebServiceSecureHash.signBody(tampered, key),
+        isNot(body[WebServiceSecureHash.field]),
+      );
     });
 
     test('requestDateTime always equals transactionDateTime', () {

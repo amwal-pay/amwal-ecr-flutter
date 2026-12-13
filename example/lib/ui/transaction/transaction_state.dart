@@ -124,6 +124,7 @@ class TransactionRequest {
     this.transactionDate = '',
     this.originalReference = '',
     this.merchantReference = '',
+    this.customFields = const <EcrCustomField>[],
   });
 
   final EcrTransactionType type;
@@ -149,6 +150,9 @@ class TransactionRequest {
   /// Optional reference for a new sale; blank lets the SDK generate one.
   final String merchantReference;
 
+  /// Labelled lines for a sale's receipt, labels trimmed. Empty otherwise.
+  final List<EcrCustomField> customFields;
+
   /// Whether this names its original by reference rather than receipt number.
   bool get looksUpByReference => originalReference.trim().isNotEmpty;
 
@@ -166,5 +170,6 @@ class TransactionRequest {
         transactionDate: transactionDate,
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
+        customFields: customFields,
       );
 }

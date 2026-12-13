@@ -85,12 +85,14 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             return web.sale(
               amount: request.amount!,
               merchantReference: request.merchantReference,
+              customFields: request.customFields,
             );
           }
           return lan.run(
             type: EcrTransactionType.sale,
             amount: request.amount,
             merchantReference: request.merchantReference,
+            customFields: request.customFields,
           );
         },
       );

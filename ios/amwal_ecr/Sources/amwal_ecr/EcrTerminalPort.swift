@@ -13,7 +13,12 @@ protocol EcrTerminalPort: AnyObject {
 
     func probeReachability() -> EcrReachability
 
-    func sale(amount: Decimal, merchantReference: String) throws -> EcrResult
+    /// `customFields` are printed on the sale's receipt, in order.
+    func sale(
+        amount: Decimal,
+        merchantReference: String,
+        customFields: [EcrCustomField]
+    ) throws -> EcrResult
 
     func void(
         receiptNumber: String,

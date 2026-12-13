@@ -16,7 +16,7 @@ void main() {
     test('every code in the protocol table is known', () {
       // Missing one means it reads as a backend decline — a decision the
       // backend never made.
-      for (final String code in <String>['12', '13', '17', '25', '63', '91', '94', '96']) {
+      for (final String code in <String>['12', '13', '17', '25', '30', '63', '91', '94', '96']) {
         expect(
           EcrResponseCode.isTerminalGenerated(code),
           isTrue,
@@ -56,7 +56,7 @@ void main() {
     });
 
     test('the refusals that happened before the backend do not', () {
-      for (final String code in <String>['12', '13', '17', '25', '96']) {
+      for (final String code in <String>['12', '13', '17', '25', '30', '96']) {
         expect(declined(code).outcomeIsUnknown, isFalse, reason: code);
       }
     });

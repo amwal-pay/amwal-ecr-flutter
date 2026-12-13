@@ -35,6 +35,7 @@ export 'src/ecr_operation.dart';
 export 'src/ecr_terminal.dart';
 export 'src/model/ecr_amount.dart';
 export 'src/model/ecr_config.dart';
+export 'src/model/ecr_custom_field.dart';
 export 'src/model/ecr_environment.dart';
 export 'src/model/ecr_errors.dart';
 export 'src/model/ecr_failure.dart';

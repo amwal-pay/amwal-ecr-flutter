@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../model/ecr_amount.dart';
 import '../model/ecr_config.dart';
+import '../model/ecr_custom_field.dart';
 import '../model/ecr_failure.dart';
 import '../model/ecr_inquiry.dart';
 import '../model/ecr_receipt.dart';
@@ -60,6 +61,7 @@ final class LanEcrClient {
     String originalTerminalId = '',
     String originalDate = '',
     String merchantReference = '',
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) async {
     final EcrMessage message = EcrMessage.build(
       type: type,
@@ -70,6 +72,7 @@ final class LanEcrClient {
       originalTerminalId: originalTerminalId,
       originalDate: originalDate,
       merchantReference: merchantReference,
+      customFields: customFields,
     );
 
     final _Answer answer = await _exchange(message);

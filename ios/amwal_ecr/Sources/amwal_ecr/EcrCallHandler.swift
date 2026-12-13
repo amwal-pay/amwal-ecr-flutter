@@ -108,7 +108,10 @@ final class EcrCallHandler {
 
         guard let operation = operation else { return false }
 
-        operation.terminal.cancel()
+        // Answer first, then let go of the terminal. Cancelling the terminal
+        // unwinds the waiting call on its own thread, which would otherwise
+        // race this answer, win it with whatever that call returns, and leave
+        // the caller without the "inquire before retrying" it needs.
         operation.reply.success(
             EcrMapping.failedResult(
                 kind: EcrFailureKinds.cancelled,
@@ -116,6 +119,7 @@ final class EcrCallHandler {
                     + "The transaction may still have completed — inquire before retrying."
             )
         )
+        operation.terminal.cancel()
         return true
     }
 
@@ -151,8 +155,13 @@ final class EcrCallHandler {
 
     private func sale(_ call: Call, _ reply: OneShotReply) throws {
         let amount = try call.requiredAmount()
+        let customFields = try call.customFields()
         try run(call, reply, EcrMapping.result) {
-            try $0.sale(amount: amount, merchantReference: call.merchantReference)
+            try $0.sale(
+                amount: amount,
+                merchantReference: call.merchantReference,
+                customFields: customFields
+            )
         }
     }
 
@@ -383,6 +392,31 @@ final class EcrCallHandler {
                 throw EcrInvalidArgument("\(operation) needs the original's receipt number")
             }
             return value
+        }
+
+        /// A sale's custom fields, in the order Dart sent them. Absent or empty
+        /// is none. Dart has already checked the rules (count, lengths,
+        /// characters, unique labels); the SDK's `sale` checks them again,
+        /// exactly as it does the merchant reference.
+        func customFields() throws -> [EcrCustomField] {
+            guard let value = raw[EcrArgs.customFields], !(value is NSNull) else {
+                return []
+            }
+            guard let entries = value as? [Any] else {
+                throw EcrInvalidArgument("\"\(EcrArgs.customFields)\" must be a list")
+            }
+            return try entries.enumerated().map { index, entry in
+                guard let field = entry as? [String: Any] else {
+                    throw EcrInvalidArgument("customFields[\(index)] is not a map")
+                }
+                guard let label = field[EcrCustomFieldKeys.label] as? String else {
+                    throw EcrInvalidArgument("customFields[\(index)].label is required")
+                }
+                return EcrCustomField(
+                    label: label,
+                    value: field[EcrCustomFieldKeys.value] as? String ?? ""
+                )
+            }
         }
 
         func requiredOriginalReference() throws -> String {

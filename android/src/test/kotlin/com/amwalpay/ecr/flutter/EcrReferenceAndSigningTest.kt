@@ -1,6 +1,7 @@
 package com.amwalpay.ecr.flutter
 
 import com.amwalpay.ecr.EcrConfig
+import com.amwalpay.ecr.EcrCustomField
 import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -61,7 +62,11 @@ class EcrReferenceAndSigningTest {
                 port = 9100,
             )
 
-        override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult {
+        override suspend fun sale(
+            amount: BigDecimal,
+            merchantReference: String,
+            customFields: List<EcrCustomField>,
+        ): EcrResult {
             calls += "sale"
             lastmerchantReference = merchantReference
             return result

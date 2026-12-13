@@ -5,6 +5,58 @@ with the addition described in [the release policy](RELEASING.md): any
 change to the platform-channel contract is breaking, and any change to what an
 outcome _means_ is breaking, however small the diff.
 
+## 0.6.0
+
+Custom receipt fields on a sale. Needs Android `ecr-sdk` **1.0.13** and iOS
+`AmwalECR` **0.4.0**.
+
+### Added
+
+- **`sale` accepts optional `customFields`** (≤10 label/value pairs) sent as
+  `customField`; printed on the POS receipt. New response code 30 (format
+  error).
+  - New `EcrCustomField(label:, value:)`, with `EcrCustomField.maxFields` (10),
+    `maxLabelLength` (50) and `maxValueLength` (250).
+  - `customFields` is a named parameter of `EcrTerminal.sale`, `startSale`,
+    `run` and `startRun` (sale only — any other type throws
+    `EcrArgumentError`); it defaults to none, so existing calls compile
+    unchanged.
+  - Checked before anything is sent — count, label 1–50 characters after
+    trimming and unique, value 0–250, no `&`, `=` or control character — and a
+    broken rule throws `EcrArgumentError` naming the field and the rule
+    (`customFields[1].label: at most 50 characters`). Labels are trimmed;
+    values are sent as given.
+  - On the wire it is one top-level JSON string holding an object in list
+    order, `"customField": "{\"Table\":\"12\"}"`, signed with the rest of
+    the message; left out when there are none. Wi‑Fi, USB cable and Web Service
+    (Windows builds it in pure Dart for Wi‑Fi and Web Service). **Not app to
+    app:** the Android app-to-app host does not forward it.
+- `EcrResponseCode.formatError` (`30`): a request field is malformed (today,
+  `customField`); nothing was started. Counted as terminal-generated, and not
+  an unknown outcome.
+
+### Changed (breaking)
+
+- **Platform channel:** new argument `customFields` on `sale` — a list of
+  `{label, value}` maps (`EcrCustomFieldKeys`), a list so the order survives
+  `HashMap` / `NSDictionary`. Per the release policy a channel change is
+  breaking: the Dart side and the host must come from the same release.
+- Android pin is `ecr-sdk` **1.0.13** (`android/gradle.properties` and the
+  Gradle fallback). iOS pin is `AmwalECR` **0.4.0** (`ios/ecr_sdk.properties`;
+  podspec `~> 0.4.0`, `Package.swift` `upToNextMinor(from: "0.4.0")`). Both must
+  be published before this version is.
+
+### Fixed
+
+- **iOS: a cancelled operation is answered `cancelled` every time.** The
+  handler let go of the terminal before answering, and the call it unwound
+  could answer first, so the caller sometimes got that call's own result
+  instead of `cancelled` and "inquire before retrying". It now answers, then
+  lets go. Android was not affected.
+- iOS tests: `closeReceipt` over Web Service is now asserted to reach the
+  terminal (it posts `/Ecr/closeReceipt`) rather than to be refused, and the
+  refusal is asserted for app to app, where it still applies.
+
 ## 0.5.1
 
 Web Service production Hub. No API changes.

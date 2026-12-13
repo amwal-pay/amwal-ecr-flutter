@@ -2,6 +2,7 @@ package com.amwalpay.ecr.flutter
 
 import android.content.Context
 import com.amwalpay.ecr.EcrConfig
+import com.amwalpay.ecr.EcrCustomField
 import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrLink
 import com.amwalpay.ecr.EcrLogger
@@ -122,8 +123,15 @@ internal class SdkOpenedSessionPort(
             endpoint = "webService",
         )
 
-    override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult =
-        session.sale(amount = amount, merchantReference = merchantReference)
+    override suspend fun sale(
+        amount: BigDecimal,
+        merchantReference: String,
+        customFields: List<EcrCustomField>,
+    ): EcrResult = session.sale(
+        amount = amount,
+        merchantReference = merchantReference,
+        customFields = customFields,
+    )
 
     override suspend fun void(
         receiptNumber: String,
@@ -216,8 +224,13 @@ internal class PaymentAppTerminalPort(
     override suspend fun probeReachability(): EcrReachability =
         terminal.probeReachability()
 
-    override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult =
-        terminal.sale(amount = amount, merchantReference = merchantReference)
+    // Custom fields are not forwarded: app to app does not carry them, and the
+    // payment app ignores `customField` on a request that arrived that way.
+    override suspend fun sale(
+        amount: BigDecimal,
+        merchantReference: String,
+        customFields: List<EcrCustomField>,
+    ): EcrResult = terminal.sale(amount = amount, merchantReference = merchantReference)
 
     override suspend fun void(
         receiptNumber: String,
@@ -307,7 +320,11 @@ internal class UnsupportedEcrTerminalPort(
         endpoint = transport,
     )
 
-    override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult =
+    override suspend fun sale(
+        amount: BigDecimal,
+        merchantReference: String,
+        customFields: List<EcrCustomField>,
+    ): EcrResult =
         unsupported()
 
     override suspend fun void(
@@ -388,7 +405,11 @@ internal class InvalidPlanTerminalPort(
         endpoint = "",
     )
 
-    override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult =
+    override suspend fun sale(
+        amount: BigDecimal,
+        merchantReference: String,
+        customFields: List<EcrCustomField>,
+    ): EcrResult =
         configFailed(merchantReference)
 
     override suspend fun void(
