@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:amwal_ecr/amwal_ecr.dart';
+import 'package:amwal_ecr/src/dart_io/ecr_custom_field_wire.dart';
 import 'package:amwal_ecr/src/dart_io/ecr_frames.dart';
 import 'package:amwal_ecr/src/dart_io/ecr_message.dart';
 import 'package:amwal_ecr/src/dart_io/secure_hash.dart';
@@ -212,6 +214,109 @@ void main() {
         throwsA(isA<Object>()),
       );
       expect(EcrMessage.resolveMerchantReference('ORDER-1'), 'ORDER-1');
+    });
+  });
+
+  group('customField on the Wi-Fi / USB wire', () {
+    const List<EcrCustomField> fields = <EcrCustomField>[
+      EcrCustomField(label: 'Table', value: '12'),
+      EcrCustomField(label: 'Waiter', value: 'Ali'),
+    ];
+
+    EcrMessage build(
+      EcrTransactionType type, {
+      List<EcrCustomField> customFields = fields,
+      EcrConfig? config,
+    }) =>
+        EcrMessage.build(
+          type: type,
+          config: config ?? EcrTestConfigs.lan,
+          terminalSerial: 'P653200085189',
+          amount: type.requiresAmount ? EcrAmount.parse('1.500') : null,
+          originalStan: type.requiresOriginalStan ? '24' : '',
+          originalDate: type.requiresOriginalDate ? '20260809' : '',
+          merchantReference: 'ORD-1001',
+          customFields: customFields,
+        );
+
+    test('a sale carries it as a compact JSON object string, in order', () {
+      final EcrMessage message = build(EcrTransactionType.sale);
+      expect(message.json['customField'], '{"Table":"12","Waiter":"Ali"}');
+    });
+
+    test('order is the caller\'s, not alphabetical', () {
+      final EcrMessage message = build(
+        EcrTransactionType.sale,
+        customFields: const <EcrCustomField>[
+          EcrCustomField(label: 'Zeta', value: '1'),
+          EcrCustomField(label: 'Alpha', value: '2'),
+        ],
+      );
+      expect(message.json['customField'], '{"Zeta":"1","Alpha":"2"}');
+    });
+
+    test('is left out when there are none — never "" or "{}"', () {
+      final EcrMessage message = build(
+        EcrTransactionType.sale,
+        customFields: const <EcrCustomField>[],
+      );
+      expect(message.json.containsKey('customField'), isFalse);
+      expect(encodeCustomFields(const <EcrCustomField>[]), isNull);
+    });
+
+    test('only a sale carries it', () {
+      for (final EcrTransactionType type in <EcrTransactionType>[
+        EcrTransactionType.refund,
+        EcrTransactionType.voidTransaction,
+        EcrTransactionType.inquiry,
+      ]) {
+        expect(
+          build(type).json.containsKey('customField'),
+          isFalse,
+          reason: type.name,
+        );
+      }
+    });
+
+    test('quotes, backslashes and non-ASCII text are JSON-escaped', () {
+      final String? text = encodeCustomFields(const <EcrCustomField>[
+        EcrCustomField(label: 'Say "hi"', value: r'C:\path'),
+        EcrCustomField(label: 'طاولة', value: '١٢ 😀'),
+        EcrCustomField(label: 'Empty', value: ''),
+      ]);
+      expect(
+        text,
+        r'{"Say \"hi\"":"C:\\path","طاولة":"١٢ 😀","Empty":""}',
+      );
+      // And it reads back as the same object, in the same order.
+      final Map<String, Object?> decoded =
+          jsonDecode(text!) as Map<String, Object?>;
+      expect(decoded.keys.toList(), <String>['Say "hi"', 'طاولة', 'Empty']);
+      expect(decoded['Say "hi"'], r'C:\path');
+    });
+
+    test('is signed: the signature covers it and changing it breaks it', () {
+      final EcrMessage message = build(EcrTransactionType.sale);
+      const String key = EcrTestConfigs.SECURE_HASH_KEY_ECR_WIFI;
+
+      expect(message.json[SecureHash.field], isNotNull);
+      expect(
+        SecureHash.compose(message.json),
+        contains('customField={"Table":"12","Waiter":"Ali"}'),
+      );
+      expect(SecureHash.verify(message.json, key), isTrue);
+
+      final Map<String, Object?> tampered =
+          Map<String, Object?>.of(message.json)
+            ..['customField'] = '{"Table":"13","Waiter":"Ali"}';
+      expect(SecureHash.verify(tampered, key), isFalse);
+    });
+
+    test('an unsigned sale still carries it', () {
+      final EcrMessage message =
+          build(EcrTransactionType.sale, config: EcrConfig());
+      expect(message.json['customField'], '{"Table":"12","Waiter":"Ali"}');
+      expect(message.json.containsKey(SecureHash.field), isFalse);
     });
   });
 }

@@ -123,6 +123,15 @@ abstract final class EcrArgs {
   /// width must be exactly 384 px.
   static const String receiptImage = 'receiptImage';
 
+  /// Labelled lines for the sale receipt, [EcrMethods.sale] only.
+  ///
+  /// A **list** of `{label, value}` maps ([EcrCustomFieldKeys]), in the order
+  /// they are printed — never a map keyed by label: Android's `HashMap` and
+  /// `NSDictionary` would lose the order on the way through. Empty when the
+  /// caller passed none. The host forwards it to the native SDK, which sends
+  /// it as the wire's `customField`; the app-to-app port ignores it.
+  static const String customFields = 'customFields';
+
   static const List<String> all = <String>[
     operationId,
     host,
@@ -136,7 +145,16 @@ abstract final class EcrArgs {
     merchantReference,
     originalMerchantReference,
     receiptImage,
+    customFields,
   ];
+}
+
+/// Keys inside each entry of [EcrArgs.customFields].
+abstract final class EcrCustomFieldKeys {
+  static const String label = 'label';
+  static const String value = 'value';
+
+  static const List<String> all = <String>[label, value];
 }
 
 /// Keys in the map returned by [EcrMethods.printReceipt].

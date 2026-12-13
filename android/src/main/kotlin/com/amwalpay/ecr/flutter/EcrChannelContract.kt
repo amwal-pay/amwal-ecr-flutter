@@ -39,6 +39,19 @@ internal object EcrArgs {
     const val MERCHANT_REFERENCE = "merchantReference"
     const val ORIGINAL_MERCHANT_REFERENCE = "originalMerchantReference"
     const val RECEIPT_IMAGE = "receiptImage"
+
+    /**
+     * A sale's custom fields: a list of `{label, value}` maps
+     * ([EcrCustomFieldKeys]), in print order. A list rather than a map, so the
+     * order survives the channel. Empty when there are none.
+     */
+    const val CUSTOM_FIELDS = "customFields"
+}
+
+/** Keys inside each entry of [EcrArgs.CUSTOM_FIELDS]. */
+internal object EcrCustomFieldKeys {
+    const val LABEL = "label"
+    const val VALUE = "value"
 }
 
 /**

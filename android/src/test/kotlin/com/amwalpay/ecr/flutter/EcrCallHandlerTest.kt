@@ -1,6 +1,7 @@
 package com.amwalpay.ecr.flutter
 
 import com.amwalpay.ecr.EcrConfig
+import com.amwalpay.ecr.EcrCustomField
 import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -51,6 +52,7 @@ class EcrCallHandlerTest {
         var lastOriginalTerminalId: String? = null
         var lastmerchantReference: String? = null
         var lastOriginalReference: String? = null
+        var lastCustomFields: List<EcrCustomField>? = null
 
         private suspend fun waitIfHeld() {
             gate?.await()
@@ -73,10 +75,15 @@ class EcrCallHandlerTest {
             )
         }
 
-        override suspend fun sale(amount: BigDecimal, merchantReference: String): EcrResult {
+        override suspend fun sale(
+            amount: BigDecimal,
+            merchantReference: String,
+            customFields: List<EcrCustomField>,
+        ): EcrResult {
             calls += "sale"
             lastAmount = amount
             lastmerchantReference = merchantReference
+            lastCustomFields = customFields
             waitIfHeld()
             return result
         }
@@ -251,6 +258,71 @@ class EcrCallHandlerTest {
         assertEquals(1, reply.answerCount)
         assertEquals(EcrOutcomes.APPROVED, reply.result()[EcrResultKeys.OUTCOME])
     }
+
+    @Test
+    fun `a sale's custom fields reach the terminal in the order sent`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val terminal = FakeTerminal()
+            val reply = RecordingReply()
+
+            handlerFor(terminal, this).handle(
+                EcrMethods.SALE,
+                args() + (EcrArgs.CUSTOM_FIELDS to listOf(
+                    mapOf(EcrCustomFieldKeys.LABEL to "Waiter", EcrCustomFieldKeys.VALUE to "Ali"),
+                    mapOf(EcrCustomFieldKeys.LABEL to "Table", EcrCustomFieldKeys.VALUE to "12"),
+                    mapOf(EcrCustomFieldKeys.LABEL to "Note", EcrCustomFieldKeys.VALUE to ""),
+                )),
+                reply,
+            )
+
+            assertEquals(
+                listOf(
+                    EcrCustomField("Waiter", "Ali"),
+                    EcrCustomField("Table", "12"),
+                    EcrCustomField("Note", ""),
+                ),
+                terminal.lastCustomFields,
+            )
+            assertEquals(1, reply.answerCount)
+        }
+
+    @Test
+    fun `a sale with no custom fields sends none`() = runTest(UnconfinedTestDispatcher()) {
+        val terminal = FakeTerminal()
+
+        // An older Dart side sends no key at all; a current one sends [].
+        handlerFor(terminal, this).handle(EcrMethods.SALE, args(), RecordingReply())
+        assertEquals(emptyList(), terminal.lastCustomFields)
+
+        handlerFor(terminal, this).handle(
+            EcrMethods.SALE,
+            args() + (EcrArgs.CUSTOM_FIELDS to emptyList<Any>()),
+            RecordingReply(),
+        )
+        assertEquals(emptyList(), terminal.lastCustomFields)
+    }
+
+    @Test
+    fun `malformed custom fields are refused before anything is sent`() =
+        runTest(UnconfinedTestDispatcher()) {
+            for (bad in listOf<Any>(
+                mapOf("Table" to "12"),
+                listOf("Table=12"),
+                listOf(mapOf(EcrCustomFieldKeys.VALUE to "12")),
+            )) {
+                val terminal = FakeTerminal()
+                val reply = RecordingReply()
+
+                handlerFor(terminal, this).handle(
+                    EcrMethods.SALE,
+                    args() + (EcrArgs.CUSTOM_FIELDS to bad),
+                    reply,
+                )
+
+                assertEquals(EcrErrorCodes.INVALID_ARGUMENT, reply.errors.single().first, "$bad")
+                assertEquals(emptyList<String>(), terminal.calls)
+            }
+        }
 
     @Test
     fun `the amount arrives as an exact decimal, not a double`() =
@@ -471,6 +543,7 @@ class EcrCallHandlerTest {
                 override suspend fun sale(
                     amount: BigDecimal,
                     merchantReference: String,
+                    customFields: List<EcrCustomField>,
                 ): EcrResult =
                     throw IllegalStateException("the SDK fell over")
             }

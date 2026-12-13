@@ -63,8 +63,16 @@ final class SdkOpenedSessionPort: EcrTerminalPort {
             ?? EcrReachability(reachable: false, host: "", port: 0, endpoint: "webService")
     }
 
-    func sale(amount: Decimal, merchantReference: String) throws -> EcrResult {
-        try session.sale(amount: amount, merchantReference: merchantReference)
+    func sale(
+        amount: Decimal,
+        merchantReference: String,
+        customFields: [EcrCustomField]
+    ) throws -> EcrResult {
+        try session.sale(
+            amount: amount,
+            merchantReference: merchantReference,
+            customFields: customFields
+        )
     }
 
     func void(
@@ -173,7 +181,11 @@ final class UnsupportedEcrTerminalPort: EcrTerminalPort {
         EcrReachability(reachable: false, host: "", port: 0, endpoint: transport)
     }
 
-    func sale(amount: Decimal, merchantReference: String) throws -> EcrResult { try unsupported() }
+    func sale(
+        amount: Decimal,
+        merchantReference: String,
+        customFields: [EcrCustomField]
+    ) throws -> EcrResult { try unsupported() }
 
     func void(
         receiptNumber: String,
@@ -253,7 +265,11 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
         EcrReachability(reachable: false, host: "", port: 0, error: message, endpoint: "")
     }
 
-    func sale(amount: Decimal, merchantReference: String) throws -> EcrResult {
+    func sale(
+        amount: Decimal,
+        merchantReference: String,
+        customFields: [EcrCustomField]
+    ) throws -> EcrResult {
         configFailed(merchantReference)
     }
 

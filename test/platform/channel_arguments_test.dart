@@ -233,6 +233,25 @@ void main() {
           .argumentsOf(EcrMethods.sale)[EcrArgs.config]! as Map<Object?, Object?>;
       expect(config.keys.toSet(), EcrConfigKeys.all.toSet());
     });
+
+    test('each custom field entry carries exactly the contract keys', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminal.sale(
+        EcrAmount.parse('1.234'),
+        customFields: const <EcrCustomField>[
+          EcrCustomField(label: 'Table', value: '12'),
+        ],
+      );
+
+      final List<Object?> fields = host
+          .argumentsOf(EcrMethods.sale)[EcrArgs.customFields]! as List<Object?>;
+      expect(fields, hasLength(1));
+      expect(
+        (fields.single! as Map<Object?, Object?>).keys.toSet(),
+        EcrCustomFieldKeys.all.toSet(),
+      );
+    });
   });
 
   group('each API call reaches the method the contract names', () {

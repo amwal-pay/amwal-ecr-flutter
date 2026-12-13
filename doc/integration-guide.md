@@ -318,6 +318,47 @@ PIN, the backend authorising. Ninety seconds is not unusual, and the default
 read timeout is 120 seconds on Wi-Fi (and **130 seconds** on Web Service) for that
 reason. Show a spinner, not a countdown.
 
+#### Custom receipt fields
+
+A sale can carry up to ten labelled fields for the terminal to print on its
+receipt — a table number, a waiter, a loyalty id. They print as `Label: Value`,
+in the order given, just above the MERCHANT COPY / CUSTOMER COPY label: two to a
+line when they fit together, otherwise a line each, with long text wrapped:
+
+```dart
+final EcrResult result = await terminal.sale(
+  amount,
+  merchantReference: 'ORD-1001',
+  customFields: const <EcrCustomField>[
+    EcrCustomField(label: 'Table', value: '12'),
+    EcrCustomField(label: 'Waiter', value: 'Ali'),
+  ],
+);
+```
+
+They are printed in the order given, as `Label: Value`, on the merchant copy,
+the customer copy and any reprint. Printing only: the amount, the backend's
+answer and the result are untouched.
+
+| Rule      | Limit                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Fields    | at most `EcrCustomField.maxFields` (10)                                                            |
+| Label     | 1–`maxLabelLength` (50) characters after trimming; unique within the sale (case-sensitive)         |
+| Value     | 0–`maxValueLength` (250) characters; empty is allowed                                              |
+| Neither   | may contain `&`, `=` or a control character (newline and tab included)                             |
+
+Lengths count UTF-16 code units (`String.length`). A field that breaks a rule
+throws `EcrArgumentError` before anything is sent. Long text wraps on the
+receipt rather than being cut.
+
+**Sale only, and not over app to app.** Over Wi‑Fi, USB cable and Web Service
+they travel as the request's `customField`, a JSON object in a string
+(`"{\"Table\":\"12\",\"Waiter\":\"Ali\"}"`), signed with the rest of the
+message. The app-to-app host does not forward them, and the payment app ignores
+them there. A terminal that cannot read the field answers response code `30`
+(`EcrResponseCode.formatError`) and starts nothing — fix the field and send a
+new sale.
+
 ### Void
 
 Cancels an earlier transaction **in full**. No amount — a void returns exactly

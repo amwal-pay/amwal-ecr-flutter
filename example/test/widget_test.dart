@@ -432,6 +432,7 @@ void main() {
       platform.result = _approved;
 
       await pumpTill(tester);
+      await scrollTo(tester, const Key('saleMerchantReference'));
       await tester.enterText(
         find.byKey(const Key('saleMerchantReference')),
         'ORD-88231',
@@ -440,6 +441,59 @@ void main() {
       await tapStart(tester);
 
       expect(platform.lastSaleMerchantReference, 'ORD-88231');
+    });
+
+    testWidgets('a sale carries the custom fields typed, in order',
+        (WidgetTester tester) async {
+      platform.result = _approved;
+
+      await pumpTill(tester);
+      await scrollTo(tester, const Key('addCustomField'));
+      await tester.tap(find.byKey(const Key('addCustomField')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('addCustomField')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('customFieldLabel0')), 'Table');
+      await tester.enterText(find.byKey(const Key('customFieldValue0')), '12');
+      await tester.enterText(find.byKey(const Key('customFieldLabel1')), 'Waiter');
+      await tester.enterText(find.byKey(const Key('customFieldValue1')), 'Ali');
+      await keyAmount(tester, '1234');
+      await tapStart(tester);
+
+      expect(platform.lastSaleCustomFields, const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '12'),
+        EcrCustomField(label: 'Waiter', value: 'Ali'),
+      ]);
+    });
+
+    testWidgets('a custom field that breaks a rule is not sent',
+        (WidgetTester tester) async {
+      platform.result = _approved;
+
+      await pumpTill(tester);
+      await scrollTo(tester, const Key('addCustomField'));
+      await tester.tap(find.byKey(const Key('addCustomField')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('customFieldValue0')), '12');
+      await keyAmount(tester, '1234');
+      await tapStart(tester);
+
+      expect(platform.calls, isNot(contains('sale')));
+      await scrollTo(tester, const Key('customFieldsError'));
+      expect(find.text('Custom field 1: enter a label'), findsOneWidget);
+    });
+
+    testWidgets('only a sale offers custom fields',
+        (WidgetTester tester) async {
+      await pumpTill(tester);
+      for (final String type in <String>['Void', 'Refund', 'Inquiry']) {
+        await _chooseType(tester, type);
+        expect(
+          find.byKey(const Key('customFields'), skipOffstage: false),
+          findsNothing,
+          reason: type,
+        );
+      }
     });
 
     testWidgets('a sale with no merchant reference auto-generates on the SDK side',
@@ -1011,6 +1065,7 @@ final class FakeEcrPlatform extends AmwalEcrPlatform {
 
   /// The merchant reference the last sale was sent with.
   String? lastSaleMerchantReference;
+  List<EcrCustomField>? lastSaleCustomFields;
 
   /// The merchant reference on the last inquiry-by-reference call.
   String? lastInquiryMerchantReference;
@@ -1041,6 +1096,7 @@ final class FakeEcrPlatform extends AmwalEcrPlatform {
     calls.add('sale');
     lastAmount = request.amount;
     lastSaleMerchantReference = request.merchantReference;
+    lastSaleCustomFields = request.customFields;
     if (holdSale) {
       heldSale = Completer<EcrResult>();
       return heldSale!.future;

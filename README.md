@@ -11,7 +11,7 @@ Package `amwal_ecr` **0.5.0**. Open one session, call the operation, then read t
 
 ```yaml
 dependencies:
-  amwal_ecr: 0.5.0
+  amwal_ecr: 0.6.0
 ```
 
 Pin the version. A channel change between the Dart side and the native host is a breaking release.

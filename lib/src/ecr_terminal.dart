@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'ecr_operation.dart';
 import 'model/ecr_amount.dart';
 import 'model/ecr_config.dart';
+import 'model/ecr_custom_field.dart';
 import 'model/ecr_errors.dart';
 import 'model/ecr_failure.dart';
 import 'model/ecr_inquiry.dart';
@@ -191,15 +192,23 @@ final class EcrTerminal {
   ///
   /// Worth passing. It is the only handle a till holds if the answer never
   /// arrives — see the note on this class.
+  ///
+  /// [customFields] are labelled fields the terminal prints on the receipt,
+  /// just above the MERCHANT COPY / CUSTOMER COPY label, in this order — at most [EcrCustomField.maxFields]; see [EcrCustomField] for
+  /// the rules. Sent as the request's `customField` over Wi‑Fi, USB cable and
+  /// Web Service; ignored over app to app. Throws [EcrArgumentError] when one
+  /// breaks a rule, before anything is sent.
   Future<EcrResult> sale(
     EcrAmount amount, {
     String merchantReference = '',
     String? operationId,
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) =>
       startSale(
         amount,
         merchantReference: merchantReference,
         operationId: operationId,
+        customFields: customFields,
       ).result;
 
   /// [sale], with a handle so it can be cancelled while it runs.
@@ -207,12 +216,14 @@ final class EcrTerminal {
     EcrAmount amount, {
     String merchantReference = '',
     String? operationId,
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) =>
       startRun(
         EcrTransactionType.sale,
         amount: amount,
         merchantReference: merchantReference,
         operationId: operationId,
+        customFields: customFields,
       );
 
   /// Cancels an earlier transaction in full, by the receipt number printed on
@@ -305,7 +316,8 @@ final class EcrTerminal {
   /// through [inquire] and [receipt].
   ///
   /// Throws [EcrArgumentError] when the operation's own requirements are not
-  /// met. Nothing is sent in that case.
+  /// met. Nothing is sent in that case. [customFields] are a sale's only; any
+  /// other type refuses them.
   Future<EcrResult> run(
     EcrTransactionType type, {
     EcrAmount? amount,
@@ -314,6 +326,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) =>
       startRun(
         type,
@@ -323,6 +336,7 @@ final class EcrTerminal {
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         operationId: operationId,
+        customFields: customFields,
       ).result;
 
   /// [run], with a handle so it can be cancelled while it runs.
@@ -334,6 +348,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) {
     if (!type.movesMoney) {
       throw EcrArgumentError(
@@ -359,6 +374,15 @@ final class EcrTerminal {
     }
     _checkDate(transactionDate);
     _checkReference(merchantReference);
+    if (type != EcrTransactionType.sale && customFields.isNotEmpty) {
+      // The terminal ignores them on anything but a sale. Accepting them here
+      // would let a till believe a refund's receipt carried them.
+      throw EcrArgumentError(
+        'customFields: only a sale carries them, not a '
+        '${type.displayName.toLowerCase()}',
+      );
+    }
+    final List<EcrCustomField> fields = _checkCustomFields(customFields);
 
     final String id = operationId ?? _newOperationId();
     final EcrRequest request = _request(
@@ -368,6 +392,7 @@ final class EcrTerminal {
       transactionDate: transactionDate,
       originalTerminalId: originalTerminalId,
       merchantReference: merchantReference,
+      customFields: fields,
     );
 
     if (!transport.isSupportedByPlugin) {
@@ -809,6 +834,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String originalMerchantReference = '',
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) =>
       EcrRequest(
         operationId: operationId,
@@ -822,6 +848,7 @@ final class EcrTerminal {
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         originalMerchantReference: originalMerchantReference,
+        customFields: customFields,
       );
 
   EcrOperation<T> _operation<T extends Object>(String id, Future<T> result) =>
@@ -920,6 +947,69 @@ final class EcrTerminal {
       );
     }
   }
+
+  /// Custom fields the wire format can carry, with their labels trimmed.
+  ///
+  /// The terminal's rules, checked here so a till hears which field broke
+  /// which rule before anything is sent — the terminal would only answer `30`.
+  /// `&` and `=` are refused for the same reason as in a merchant reference:
+  /// the signed string is `key=value&…`. Control characters (newline and tab
+  /// included) are refused because a receipt line cannot print them.
+  static List<EcrCustomField> _checkCustomFields(
+    List<EcrCustomField> fields,
+  ) {
+    if (fields.isEmpty) return const <EcrCustomField>[];
+    if (fields.length > EcrCustomField.maxFields) {
+      throw EcrArgumentError(
+        'customFields: at most ${EcrCustomField.maxFields} fields, '
+        'was ${fields.length}',
+      );
+    }
+    final Set<String> labels = <String>{};
+    final List<EcrCustomField> checked = <EcrCustomField>[];
+    for (int i = 0; i < fields.length; i++) {
+      final String label = fields[i].label.trim();
+      final String value = fields[i].value;
+      if (label.isEmpty) {
+        throw EcrArgumentError('customFields[$i].label: must not be empty');
+      }
+      if (label.length > EcrCustomField.maxLabelLength) {
+        throw EcrArgumentError(
+          'customFields[$i].label: at most ${EcrCustomField.maxLabelLength} '
+          'characters, was ${label.length}',
+        );
+      }
+      if (value.length > EcrCustomField.maxValueLength) {
+        throw EcrArgumentError(
+          'customFields[$i].value: at most ${EcrCustomField.maxValueLength} '
+          'characters, was ${value.length}',
+        );
+      }
+      if (_forbiddenInCustomField.hasMatch(label)) {
+        throw EcrArgumentError(
+          "customFields[$i].label: must not contain '&', '=' or a control "
+          'character',
+        );
+      }
+      if (_forbiddenInCustomField.hasMatch(value)) {
+        throw EcrArgumentError(
+          "customFields[$i].value: must not contain '&', '=' or a control "
+          'character',
+        );
+      }
+      if (!labels.add(label)) {
+        throw EcrArgumentError(
+          'customFields[$i].label: "$label" is already used by an earlier '
+          'field; labels must be unique',
+        );
+      }
+      checked.add(EcrCustomField(label: label, value: value));
+    }
+    return List<EcrCustomField>.unmodifiable(checked);
+  }
+
+  /// `&`, `=`, and the control characters U+0000–U+001F and U+007F.
+  static final RegExp _forbiddenInCustomField = RegExp(r'[&=\x00-\x1F\x7F]');
 
   /// The longest reference the terminal will carry.
   static const int _referenceMaxLength = 32;

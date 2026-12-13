@@ -1,5 +1,6 @@
 import '../../model/ecr_amount.dart';
 import '../../model/ecr_config.dart';
+import '../../model/ecr_custom_field.dart';
 import '../../model/ecr_failure.dart';
 import '../../model/ecr_inquiry.dart';
 import '../../model/ecr_receipt_closed.dart';
@@ -37,6 +38,7 @@ final class WebServiceEcrClient {
   Future<EcrResult> sale({
     required EcrAmount amount,
     String merchantReference = '',
+    List<EcrCustomField> customFields = const <EcrCustomField>[],
   }) async {
     final (int, int)? ids = _backendIds();
     if (ids == null) return _invalidIds();
@@ -52,6 +54,7 @@ final class WebServiceEcrClient {
       ecrId: config.ecrId,
       amountMinorUnits: amount.toMinorUnits(config.minorUnitDigits).toInt(),
       merchantReference: merchantReference,
+      customFields: customFields,
     );
 
     final Map<String, Object?> response =

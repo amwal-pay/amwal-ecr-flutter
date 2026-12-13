@@ -21,6 +21,15 @@ abstract final class EcrResponseCode {
   /// The original transaction was not found.
   static const String originalNotFound = '25';
 
+  /// Format error: a request field is malformed — today, a sale's
+  /// `customField`. The terminal's `reason` names the field and the rule.
+  ///
+  /// Nothing was started, so there is nothing to reconcile. Fix the field and
+  /// send a new request; the package checks the same rules before sending, so
+  /// seeing this usually means a terminal with stricter rules than this
+  /// version knows.
+  static const String formatError = '30';
+
   /// Unsigned, signed with the wrong key, or the till's clock is too far out.
   ///
   /// A configuration fault, not a payment decision — nothing was attempted, so
@@ -55,6 +64,7 @@ abstract final class EcrResponseCode {
         invalidAmount,
         cancelledAtTerminal,
         originalNotFound,
+        formatError,
         securityViolation,
         indeterminate,
         alreadyAnswered,

@@ -15,7 +15,7 @@ discovered.
 
 |                  |                                                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `amwal_ecr`      | 0.4.0 (see [CHANGELOG](../CHANGELOG.md) — AmwalECR 0.3.0 / ecr-sdk 1.0.8: unknown outcomes → `EcrFailed`, Web Service 130s timeout) |
+| `amwal_ecr`      | 0.6.0 (see [CHANGELOG](../CHANGELOG.md) — AmwalECR 0.4.0 / ecr-sdk 1.0.13: sale `customFields`, response code 30)                    |
 | Dart SDK         | `>=3.5.0 <4.0.0` — the API uses sealed classes and pattern matching                                                                 |
 | Flutter          | `>=3.22.0`                                                                                                                          |
 | Protocol version | `1` (the `version` field in every request)                                                                                          |
@@ -29,8 +29,8 @@ field, it fails to be understood by a current terminal.
 
 | Platform | Provider                           | Version                                                   | Source                                                                                                                     |
 | -------- | ---------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Android  | `com.amwal-pay:ecr-sdk`            | **1.0.8** (plugin `android/gradle.properties`)            | Maven Central / sibling `:ecr-sdk` / JAR                                                                                   |
-| iOS      | `AmwalECR`                         | **`0.3.0`** (`~> 0.3.0` range in podspec / Package.swift) | [CocoaPods](https://github.com/amwal-pay/AmwalECR-iOS-CocoaPods), [SwiftPM](https://github.com/amwal-pay/AmwalECR-iOS-SPM) |
+| Android  | `com.amwal-pay:ecr-sdk`            | **1.0.13** (plugin `android/gradle.properties`)           | Maven Central / sibling `:ecr-sdk` / JAR                                                                                   |
+| iOS      | `AmwalECR`                         | **`0.4.0`** (`~> 0.4.0` range in podspec / Package.swift) | [CocoaPods](https://github.com/amwal-pay/AmwalECR-iOS-CocoaPods), [SwiftPM](https://github.com/amwal-pay/AmwalECR-iOS-SPM) |
 | Windows  | Pure-Dart `DartIoAmwalEcrPlatform` | ships in this package                                     | No separate native artifact                                                                                                |
 
 Android and iOS providers expose **`EcrSessions.open` / `EcrOpenedSession`**, plus
@@ -140,7 +140,7 @@ checkable claim rather than an assurance.
 | Operation | Android | iOS | Windows | Notes |
 |---|---|---|---|---|
 | `isReachable` / `probeReachability` | ✔ | ✔ | ✔ | Bounded by `probeTimeout`; app-to-app probes install/willingness |
-| `sale` | ✔ | ✔ | ✔ | |
+| `sale` | ✔ | ✔ | ✔ | Optional `customFields` (≤10, printed on the receipt) over Wi‑Fi, USB cable and Web Service; not app to app |
 | `voidTransaction` | ✔ | ✔ | ✔ | |
 | `refund` | ✔ | ✔ | ✔ | |
 | `inquire` | ✔ | ✔ | ✔ | Answered while the terminal is busy |
@@ -160,6 +160,7 @@ checkable claim rather than an assurance.
 | Busy (`96`) | ✔ | ✔ | ✔ |
 | Cancelled at the terminal (`17`) | ✔ | ✔ | ✔ |
 | Original not found (`25`) | ✔ | ✔ | ✔ |
+| Format error (`30`, e.g. a bad `customField`) | ✔ | ✔ | ✔ |
 | Indeterminate (`91`) → `outcomeIsUnknown` | ✔ | ✔ | ✔ |
 | Timeout | ✔ | ✔ | ✔ |
 | Connection lost | ✔ | ✔ | ✔ |
@@ -182,7 +183,7 @@ implied:
 | Operation | `appToApp` | Notes |
 |---|---|---|
 | `isReachable` / `probeReachability` | ✔ | Resolves the payment app. Launches nothing |
-| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers |
+| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers. A sale's `customFields` are not forwarded — the payment app ignores them over app to app |
 | `inquire` / `inquireByReference` | ✔ | Never refused locally: the only way out of an unknown outcome |
 | `receipt` | ✔ | Same record as Wi‑Fi; costs another handover the operator watches |
 | `printReceipt` | ✔ | Intent `com.amwalpay.pos.ecr.PRINT` with a required image (width **384 px**, size **≤ 15 MB**). Returns `EcrPrintOutcome` (`status` + `message` separate). Not on Wi‑Fi / USB / Web Service |

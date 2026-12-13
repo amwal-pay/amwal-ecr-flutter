@@ -1,6 +1,7 @@
 package com.amwalpay.ecr.flutter
 
 import android.app.Activity
+import com.amwalpay.ecr.EcrCustomField
 import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -125,7 +126,10 @@ internal class EcrCallHandler(
 
     private fun sale(call: Call, reply: EcrReply) {
         val amount = call.requiredAmount()
-        call.run(reply, EcrMapping::result) { it.sale(amount, call.merchantReference) }
+        val customFields = call.customFields
+        call.run(reply, EcrMapping::result) {
+            it.sale(amount, call.merchantReference, customFields)
+        }
     }
 
     private fun voidTransaction(call: Call, reply: EcrReply) {
@@ -461,6 +465,27 @@ internal class EcrCallHandler(
             is ByteArray -> raw
             else -> null
         }
+
+        /**
+         * A sale's custom fields, in the order Dart sent them. Absent or empty
+         * is none. Dart has already checked the rules (count, lengths,
+         * characters, unique labels) before the call; the SDK's `sale` checks
+         * them again, exactly as it does the merchant reference.
+         */
+        val customFields: List<EcrCustomField>
+            get() = when (val raw = map[EcrArgs.CUSTOM_FIELDS]) {
+                null -> emptyList()
+                is List<*> -> raw.mapIndexed { index, entry ->
+                    val field = entry as? Map<*, *>
+                        ?: throw EcrInvalidArgument("customFields[$index] is not a map")
+                    EcrCustomField(
+                        label = field[EcrCustomFieldKeys.LABEL] as? String
+                            ?: throw EcrInvalidArgument("customFields[$index].label is required"),
+                        value = field[EcrCustomFieldKeys.VALUE] as? String ?: "",
+                    )
+                }
+                else -> throw EcrInvalidArgument("\"${EcrArgs.CUSTOM_FIELDS}\" must be a list")
+            }
 
         fun terminal(factory: EcrTerminalFactory): EcrTerminalPort =
             factory.create(host, serialNumber, transport, config)

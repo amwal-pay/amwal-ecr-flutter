@@ -46,7 +46,11 @@ final class EcrReferenceAndSigningTests: XCTestCase {
             EcrReachability(reachable: true, host: "127.0.0.1", port: 9100)
         }
 
-        func sale(amount: Decimal, merchantReference: String) throws -> EcrResult {
+        func sale(
+            amount: Decimal,
+            merchantReference: String,
+            customFields: [EcrCustomField]
+        ) throws -> EcrResult {
             calls.append("sale")
             lastMerchantReference = merchantReference
             return result

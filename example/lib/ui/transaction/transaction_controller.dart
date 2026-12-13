@@ -43,8 +43,11 @@ class TransactionController extends ChangeNotifier {
         (current is TransactionInquired && current.fetchingReceipt);
   }
 
+  /// Read afresh every time, never cached: the keys and the environment are
+  /// edited on the terminals screen, which saves its own copy, and a cached one
+  /// here kept showing "not configured" for a key set after this screen opened.
   Future<void> _ensureSettings() async {
-    _settings ??= await EcrSimulatorSettings.load();
+    _settings = await EcrSimulatorSettings.load();
   }
 
   Future<SelectedTerminalConfig> _resolveConfig(Terminal terminal) async {
@@ -470,6 +473,7 @@ class TransactionController extends ChangeNotifier {
         EcrTransactionType.sale => await terminal.sale(
             request.amount!,
             merchantReference: request.merchantReference,
+            customFields: request.customFields,
           ),
         EcrTransactionType.voidTransaction => await terminal.voidTransaction(
             request.receiptNumber,
