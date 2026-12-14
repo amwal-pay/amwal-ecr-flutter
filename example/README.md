@@ -11,6 +11,11 @@ amwal_ecr:
 Platforms: **Android**, **iOS**, and **Windows** (Wi‑Fi + Web Service; USB
 cable and app to app are Android-only).
 
+A sale can carry **custom receipt fields**: **Add field** adds a label/value
+row (up to 10), printed by the terminal in that order just above the MERCHANT
+COPY / CUSTOMER COPY label. The form checks them before sending. Not offered
+for app to app.
+
 On an approved **app-to-app** result the outcome dialog offers **Print
 receipt**: the till builds a bilingual 384 px PNG (≤ 15 MB) from the operation
 (`lib/print/`) and calls `EcrTerminal.printReceipt`. The payment app’s status
