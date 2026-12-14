@@ -86,6 +86,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
               amount: request.amount!,
               merchantReference: request.merchantReference,
               customFields: request.customFields,
+              receiptTimeout: request.receiptTimeout,
             );
           }
           return lan.run(
@@ -93,6 +94,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             amount: request.amount,
             merchantReference: request.merchantReference,
             customFields: request.customFields,
+            receiptTimeout: request.receiptTimeout,
           );
         },
       );
@@ -105,6 +107,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             return web.voidTransaction(
               receiptNumber: request.receiptNumber,
               merchantReference: request.merchantReference,
+              receiptTimeout: request.receiptTimeout,
             );
           }
           return lan.run(
@@ -112,6 +115,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             originalStan: request.receiptNumber,
             originalTerminalId: request.originalTerminalId,
             merchantReference: request.merchantReference,
+            receiptTimeout: request.receiptTimeout,
           );
         },
       );
@@ -126,6 +130,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
               receiptNumber: request.receiptNumber,
               transactionDate: request.transactionDate,
               merchantReference: request.merchantReference,
+              receiptTimeout: request.receiptTimeout,
             );
           }
           return lan.run(
@@ -135,6 +140,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             originalTerminalId: request.originalTerminalId,
             originalDate: request.transactionDate,
             merchantReference: request.merchantReference,
+            receiptTimeout: request.receiptTimeout,
           );
         },
       );
@@ -285,9 +291,15 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
       request: request,
       run: (LanEcrClient lan, WebServiceEcrClient? web) {
         if (web != null) {
-          return web.settlement(merchantReference: request.merchantReference);
+          return web.settlement(
+            merchantReference: request.merchantReference,
+            receiptTimeout: request.receiptTimeout,
+          );
         }
-        return lan.settlement(merchantReference: request.merchantReference);
+        return lan.settlement(
+          merchantReference: request.merchantReference,
+          receiptTimeout: request.receiptTimeout,
+        );
       },
       onFailure: (EcrFailure failure) =>
           EcrSettlementFailed(merchantReference: '', failure: failure),

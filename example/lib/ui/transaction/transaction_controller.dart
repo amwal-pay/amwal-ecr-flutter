@@ -337,7 +337,9 @@ class TransactionController extends ChangeNotifier {
   /// Settles the selected terminal's batch — its merchant menu's Manual
   /// settlement. The terminal does not ask for confirmation, so the screen
   /// asks the cashier before calling this.
-  Future<void> startSettlement() async {
+  /// [receiptTimeout] is how long the settlement summary stays up; null keeps
+  /// the terminal's default.
+  Future<void> startSettlement({int? receiptTimeout}) async {
     final String? serial = _selectedSerial;
     if (serial == null || !canSettle) return;
     await startTransaction(
@@ -345,6 +347,7 @@ class TransactionController extends ChangeNotifier {
         type: EcrTransactionType.settlement,
         terminalSerial: serial,
         amount: null,
+        receiptTimeout: receiptTimeout,
       ),
     );
   }
@@ -437,7 +440,8 @@ class TransactionController extends ChangeNotifier {
       _emit(const TransactionInProgress());
 
       if (request.type == EcrTransactionType.settlement) {
-        final EcrSettlement settlement = await terminal.settlement();
+        final EcrSettlement settlement =
+            await terminal.settlement(receiptTimeout: request.receiptTimeout);
         if (!_stillCurrent(epoch)) return;
         _emit(switch (settlement) {
           EcrSettlementFailed(:final EcrFailure failure) =>
@@ -474,11 +478,13 @@ class TransactionController extends ChangeNotifier {
             request.amount!,
             merchantReference: request.merchantReference,
             customFields: request.customFields,
+            receiptTimeout: request.receiptTimeout,
           ),
         EcrTransactionType.voidTransaction => await terminal.voidTransaction(
             request.receiptNumber,
             originalTerminalId: request.originalTerminalId,
             merchantReference: request.merchantReference,
+            receiptTimeout: request.receiptTimeout,
           ),
         EcrTransactionType.refund => await terminal.refund(
             request.amount!,
@@ -486,6 +492,7 @@ class TransactionController extends ChangeNotifier {
             transactionDate: request.transactionDate,
             originalTerminalId: request.originalTerminalId,
             merchantReference: request.merchantReference,
+            receiptTimeout: request.receiptTimeout,
           ),
         EcrTransactionType.inquiry ||
         EcrTransactionType.receipt ||

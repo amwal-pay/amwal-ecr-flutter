@@ -62,6 +62,7 @@ final class LanEcrClient {
     String originalDate = '',
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) async {
     final EcrMessage message = EcrMessage.build(
       type: type,
@@ -73,6 +74,7 @@ final class LanEcrClient {
       originalDate: originalDate,
       merchantReference: merchantReference,
       customFields: customFields,
+      receiptTimeout: receiptTimeout,
     );
 
     final _Answer answer = await _exchange(message);
@@ -230,12 +232,16 @@ final class LanEcrClient {
   }
 
   /// Asks the terminal to settle its current batch and answers with its totals.
-  Future<EcrSettlement> settlement({String merchantReference = ''}) async {
+  Future<EcrSettlement> settlement({
+    String merchantReference = '',
+    int? receiptTimeout,
+  }) async {
     final EcrMessage message = EcrMessage.build(
       type: EcrTransactionType.settlement,
       config: config,
       terminalSerial: serialNumber,
       merchantReference: merchantReference,
+      receiptTimeout: receiptTimeout,
     );
 
     final _Answer answer = await _exchange(message);

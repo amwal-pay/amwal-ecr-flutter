@@ -127,20 +127,24 @@ internal class SdkOpenedSessionPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        receiptTimeout: Int?,
     ): EcrResult = session.sale(
         amount = amount,
         merchantReference = merchantReference,
         customFields = customFields,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun void(
         receiptNumber: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = session.void(
         receiptNumber = receiptNumber,
         originalTerminalId = originalTerminalId,
         merchantReference = merchantReference,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun refund(
@@ -149,12 +153,14 @@ internal class SdkOpenedSessionPort(
         transactionDate: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = session.refund(
         amount = amount,
         receiptNumber = receiptNumber,
         transactionDate = transactionDate,
         originalTerminalId = originalTerminalId,
         merchantReference = merchantReference,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun inquire(
@@ -202,8 +208,8 @@ internal class SdkOpenedSessionPort(
         originalMerchantReference = originalMerchantReference,
     )
 
-    override suspend fun settlement(merchantReference: String): EcrSettlement =
-        session.settlement(merchantReference = merchantReference)
+    override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement =
+        session.settlement(merchantReference = merchantReference, receiptTimeout = receiptTimeout)
 }
 
 /**
@@ -224,18 +230,25 @@ internal class PaymentAppTerminalPort(
     override suspend fun probeReachability(): EcrReachability =
         terminal.probeReachability()
 
-    // Custom fields are not forwarded: app to app does not carry them, and the
-    // payment app ignores `customField` on a request that arrived that way.
+    // Custom fields and the result-screen time are not forwarded: app to app
+    // does not carry them, and the payment app ignores `customField` and
+    // `receiptTimeout` on a request that arrived that way (it answers only when
+    // its result screen closes, so it keeps its own 15 seconds there).
     override suspend fun sale(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
-    ): EcrResult = terminal.sale(amount = amount, merchantReference = merchantReference)
+        receiptTimeout: Int?,
+    ): EcrResult = terminal.sale(
+        amount = amount,
+        merchantReference = merchantReference,
+    )
 
     override suspend fun void(
         receiptNumber: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = terminal.void(
         receiptNumber = receiptNumber,
         originalTerminalId = originalTerminalId,
@@ -248,6 +261,7 @@ internal class PaymentAppTerminalPort(
         transactionDate: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = terminal.refund(
         amount = amount,
         receiptNumber = receiptNumber,
@@ -298,7 +312,7 @@ internal class PaymentAppTerminalPort(
         originalMerchantReference: String,
     ): EcrReceiptClosed = terminal.closeReceipt(merchantReference = merchantReference)
 
-    override suspend fun settlement(merchantReference: String): EcrSettlement =
+    override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement =
         terminal.settlement(merchantReference = merchantReference)
 }
 
@@ -324,6 +338,7 @@ internal class UnsupportedEcrTerminalPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        receiptTimeout: Int?,
     ): EcrResult =
         unsupported()
 
@@ -331,6 +346,7 @@ internal class UnsupportedEcrTerminalPort(
         receiptNumber: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = unsupported()
 
     override suspend fun refund(
@@ -339,6 +355,7 @@ internal class UnsupportedEcrTerminalPort(
         transactionDate: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = unsupported()
 
     override suspend fun inquire(
@@ -370,7 +387,7 @@ internal class UnsupportedEcrTerminalPort(
         originalMerchantReference: String,
     ): EcrReceiptClosed = throw UnsupportedOperationException(message)
 
-    override suspend fun settlement(merchantReference: String): EcrSettlement =
+    override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement =
         throw UnsupportedOperationException(message)
 
     private fun unsupported(): Nothing =
@@ -409,6 +426,7 @@ internal class InvalidPlanTerminalPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        receiptTimeout: Int?,
     ): EcrResult =
         configFailed(merchantReference)
 
@@ -416,6 +434,7 @@ internal class InvalidPlanTerminalPort(
         receiptNumber: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = configFailed(merchantReference)
 
     override suspend fun refund(
@@ -424,6 +443,7 @@ internal class InvalidPlanTerminalPort(
         transactionDate: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int?,
     ): EcrResult = configFailed(merchantReference)
 
     override suspend fun inquire(
@@ -456,7 +476,7 @@ internal class InvalidPlanTerminalPort(
     ): EcrReceiptClosed =
         EcrReceiptClosed.Failed(merchantReference, Failure.Malformed(message))
 
-    override suspend fun settlement(merchantReference: String): EcrSettlement =
+    override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement =
         EcrSettlement.Failed(merchantReference, Failure.Malformed(message))
 
     private fun configFailed(merchantReference: String): EcrResult =

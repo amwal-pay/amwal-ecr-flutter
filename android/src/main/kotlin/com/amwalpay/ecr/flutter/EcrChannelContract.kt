@@ -46,6 +46,13 @@ internal object EcrArgs {
      * order survives the channel. Empty when there are none.
      */
     const val CUSTOM_FIELDS = "customFields"
+
+    /**
+     * Seconds the terminal keeps the result screen up, 1 to 60, or absent / null
+     * for the terminal's default. Sale, void, refund and settlement. Dart has
+     * already checked the range; the SDK checks it again.
+     */
+    const val RECEIPT_TIMEOUT = "receiptTimeout"
 }
 
 /** Keys inside each entry of [EcrArgs.CUSTOM_FIELDS]. */

@@ -66,6 +66,7 @@ class EcrReferenceAndSigningTest {
             amount: BigDecimal,
             merchantReference: String,
             customFields: List<EcrCustomField>,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "sale"
             lastmerchantReference = merchantReference
@@ -76,6 +77,7 @@ class EcrReferenceAndSigningTest {
             receiptNumber: String,
             originalTerminalId: String,
             merchantReference: String,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "void"
             lastmerchantReference = merchantReference
@@ -88,6 +90,7 @@ class EcrReferenceAndSigningTest {
             transactionDate: String,
             originalTerminalId: String,
             merchantReference: String,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "refund"
             lastmerchantReference = merchantReference
@@ -144,7 +147,7 @@ class EcrReferenceAndSigningTest {
             return EcrReceiptClosed.Idle("REQ", "{}")
         }
 
-        override suspend fun settlement(merchantReference: String): EcrSettlement {
+        override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement {
             calls += "settlement"
             lastmerchantReference = merchantReference
             return EcrSettlement.NothingToSettle("REQ", "", "{}")

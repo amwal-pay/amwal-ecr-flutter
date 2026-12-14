@@ -359,6 +359,30 @@ them there. A terminal that cannot read the field answers response code `30`
 (`EcrResponseCode.formatError`) and starts nothing — fix the field and send a
 new sale.
 
+#### How long the result stays on screen
+
+The terminal keeps a result screen — approved, declined, or the settlement
+summary — up for 15 seconds, then goes back to its idle screen for the next
+request. `receiptTimeout` asks for another time, in whole seconds from 1 to 60:
+
+```dart
+await terminal.sale(amount, merchantReference: 'ORD-1001', receiptTimeout: 30);
+await terminal.voidTransaction('215', receiptTimeout: 5);
+await terminal.settlement(receiptTimeout: 45);
+```
+
+`sale`, `voidTransaction`, `refund`, `run` (and their `start…` forms) and
+`settlement` take it, over Wi‑Fi, the USB cable and Web Service. **Not over app
+to app**: the value is checked and then not sent, and the payment app keeps its
+own 15 seconds there. Left out (or
+`null`) the terminal keeps its default, `EcrReceiptTimeout.defaultSeconds`. A
+value outside `EcrReceiptTimeout.minSeconds`–`maxSeconds` throws
+`EcrArgumentError` before anything is sent. It travels as a JSON number,
+`"receiptTimeout":30`, signed with the rest of the message; a terminal that
+receives an invalid one answers `30` (`EcrResponseCode.formatError`) and starts
+nothing. The operator's Close and `closeReceipt()` still put the screen away
+sooner.
+
 ### Void
 
 Cancels an earlier transaction **in full**. No amount — a void returns exactly
@@ -518,7 +542,9 @@ switch (settlement) {
 The terminal must be free — a transaction in progress answers `96` — and a
 receipt still on screen is replaced as it is for a new sale. It prints the
 settlement receipt itself when its profile prints, and puts the summary away
-after 15 seconds; `closeReceipt()` puts it away sooner. `status` on
+after 15 seconds — or `receiptTimeout` seconds, 1 to 60, when given (not app
+to app);
+`closeReceipt()` puts it away sooner. `status` on
 `EcrSettlementNotSettled` is `MISMATCH`, `SESSION_EXPIRED` or `FAILED`, or empty
 for a refusal before it started. Safe to repeat: a second settlement after a
 lost answer finds `EcrSettlementNothingToSettle`.

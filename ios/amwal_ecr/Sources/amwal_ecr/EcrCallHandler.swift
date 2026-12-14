@@ -156,22 +156,26 @@ final class EcrCallHandler {
     private func sale(_ call: Call, _ reply: OneShotReply) throws {
         let amount = try call.requiredAmount()
         let customFields = try call.customFields()
+        let receiptTimeout = try call.receiptTimeout()
         try run(call, reply, EcrMapping.result) {
             try $0.sale(
                 amount: amount,
                 merchantReference: call.merchantReference,
-                customFields: customFields
+                customFields: customFields,
+                receiptTimeout: receiptTimeout
             )
         }
     }
 
     private func voidTransaction(_ call: Call, _ reply: OneShotReply) throws {
         let receiptNumber = try call.requiredReceiptNumber("A void")
+        let receiptTimeout = try call.receiptTimeout()
         try run(call, reply, EcrMapping.result) {
             try $0.void(
                 receiptNumber: receiptNumber,
                 originalTerminalId: call.originalTerminalId,
-                merchantReference: call.merchantReference
+                merchantReference: call.merchantReference,
+                receiptTimeout: receiptTimeout
             )
         }
     }
@@ -179,13 +183,15 @@ final class EcrCallHandler {
     private func refund(_ call: Call, _ reply: OneShotReply) throws {
         let amount = try call.requiredAmount()
         let receiptNumber = try call.requiredReceiptNumber("A refund")
+        let receiptTimeout = try call.receiptTimeout()
         try run(call, reply, EcrMapping.result) {
             try $0.refund(
                 amount: amount,
                 receiptNumber: receiptNumber,
                 transactionDate: call.transactionDate,
                 originalTerminalId: call.originalTerminalId,
-                merchantReference: call.merchantReference
+                merchantReference: call.merchantReference,
+                receiptTimeout: receiptTimeout
             )
         }
     }
@@ -274,8 +280,9 @@ final class EcrCallHandler {
             )
             return
         }
+        let receiptTimeout = try call.receiptTimeout()
         try run(call, reply, EcrMapping.settlement) {
-            try $0.settlement(merchantReference: call.merchantReference)
+            try $0.settlement(merchantReference: call.merchantReference, receiptTimeout: receiptTimeout)
         }
     }
 
@@ -417,6 +424,24 @@ final class EcrCallHandler {
                     value: field[EcrCustomFieldKeys.value] as? String ?? ""
                 )
             }
+        }
+
+        /// Seconds the terminal keeps the result screen up, or nil for its
+        /// default. Dart sends an `int`; anything else is a broken call,
+        /// refused here rather than sent.
+        func receiptTimeout() throws -> Int? {
+            guard let value = raw[EcrArgs.receiptTimeout], !(value is NSNull) else {
+                return nil
+            }
+            // A Dart int arrives as NSNumber; a Dart double would too, so the
+            // value must come back unchanged as a whole number.
+            guard let number = value as? NSNumber,
+                  CFNumberIsFloatType(number) == false,
+                  let seconds = Int(exactly: number.int64Value)
+            else {
+                throw EcrInvalidArgument("\"\(EcrArgs.receiptTimeout)\" must be a whole number")
+            }
+            return seconds
         }
 
         func requiredOriginalReference() throws -> String {

@@ -16,6 +16,12 @@ row (up to 10), printed by the terminal in that order just above the MERCHANT
 COPY / CUSTOMER COPY label. The form checks them before sending. Not offered
 for app to app.
 
+Sale, void and refund have an optional **Result screen (seconds)** field, 1 to
+60: how long the terminal keeps the result up before it goes back to idle.
+Blank keeps the terminal's 15 seconds. **Manual settlement** uses the same field
+for the settlement summary. The field is hidden for an app-to-app terminal,
+which does not carry it.
+
 On an approved **app-to-app** result the outcome dialog offers **Print
 receipt**: the till builds a bilingual 384 px PNG (≤ 15 MB) from the operation
 (`lib/print/`) and calls `EcrTerminal.printReceipt`. The payment app’s status

@@ -3,6 +3,7 @@ import 'dart:math';
 import '../model/ecr_amount.dart';
 import '../model/ecr_config.dart';
 import '../model/ecr_custom_field.dart';
+import '../model/ecr_receipt_timeout.dart';
 import '../model/ecr_errors.dart';
 import '../model/ecr_transaction_type.dart';
 import 'ecr_custom_field_wire.dart';
@@ -55,6 +56,7 @@ final class EcrMessage {
     String originalReference = '',
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
     DateTime? now,
   }) {
     final String reference = resolveMerchantReference(merchantReference);
@@ -91,6 +93,11 @@ final class EcrMessage {
         : null;
     if (customField != null) {
       body[customFieldWireKey] = customField;
+    }
+    // A JSON number, never text — the terminal refuses "30" as a string.
+    // Signed as its digits, like any other scalar.
+    if (receiptTimeout != null && EcrReceiptTimeout.appliesTo(type)) {
+      body[receiptTimeoutWireKey] = receiptTimeout;
     }
     if (config.signsMessages) {
       body['nonce'] = SecureHash.newNonce();

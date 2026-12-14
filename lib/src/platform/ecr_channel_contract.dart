@@ -132,6 +132,12 @@ abstract final class EcrArgs {
   /// it as the wire's `customField`; the app-to-app port ignores it.
   static const String customFields = 'customFields';
 
+  /// Seconds the terminal keeps the result screen up, an `int` from 1 to 60,
+  /// or null for the terminal's default. [EcrMethods.sale],
+  /// [EcrMethods.voidTransaction], [EcrMethods.refund] and
+  /// [EcrMethods.settlement]; null on every other call. Already checked.
+  static const String receiptTimeout = 'receiptTimeout';
+
   static const List<String> all = <String>[
     operationId,
     host,
@@ -146,6 +152,7 @@ abstract final class EcrArgs {
     originalMerchantReference,
     receiptImage,
     customFields,
+    receiptTimeout,
   ];
 }
 

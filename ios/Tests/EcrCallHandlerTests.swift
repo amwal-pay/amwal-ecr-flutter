@@ -45,6 +45,7 @@ final class EcrCallHandlerTests: XCTestCase {
         var lastMerchantReference: String?
         var lastOriginalReference: String?
         var lastCustomFields: [EcrCustomField]?
+        var lastReceiptTimeout: Int??
 
         /// Held open so a test can cancel while the terminal has the request.
         var gate: DispatchSemaphore?
@@ -73,11 +74,13 @@ final class EcrCallHandlerTests: XCTestCase {
         func sale(
             amount: Decimal,
             merchantReference: String,
-            customFields: [EcrCustomField]
+            customFields: [EcrCustomField],
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             lastAmount = amount
             lastMerchantReference = merchantReference
             lastCustomFields = customFields
+            lastReceiptTimeout = .some(receiptTimeout)
             record("sale")
             return result
         }
@@ -85,11 +88,13 @@ final class EcrCallHandlerTests: XCTestCase {
         func void(
             receiptNumber: String,
             originalTerminalId: String,
-            merchantReference: String
+            merchantReference: String,
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             lastReceiptNumber = receiptNumber
             lastOriginalTerminalId = originalTerminalId
             lastMerchantReference = merchantReference
+            lastReceiptTimeout = .some(receiptTimeout)
             record("void")
             return result
         }
@@ -99,13 +104,15 @@ final class EcrCallHandlerTests: XCTestCase {
             receiptNumber: String,
             transactionDate: String,
             originalTerminalId: String,
-            merchantReference: String
+            merchantReference: String,
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             lastAmount = amount
             lastReceiptNumber = receiptNumber
             lastTransactionDate = transactionDate
             lastOriginalTerminalId = originalTerminalId
             lastMerchantReference = merchantReference
+            lastReceiptTimeout = .some(receiptTimeout)
             record("refund")
             return result
         }
@@ -164,8 +171,9 @@ final class EcrCallHandlerTests: XCTestCase {
             return .idle(merchantReference: merchantReference, raw: "{}")
         }
 
-        func settlement(merchantReference: String) throws -> EcrSettlement {
+        func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement {
             lastMerchantReference = merchantReference
+            lastReceiptTimeout = .some(receiptTimeout)
             record("settlement")
             return .nothingToSettle(
                 merchantReference: merchantReference,
@@ -299,6 +307,42 @@ final class EcrCallHandlerTests: XCTestCase {
             terminal.lastCustomFields
         )
         XCTAssertEqual(1, reply.answerCount)
+    }
+
+    func testTheResultScreenTimeReachesTheTerminal() {
+        let terminal = FakeTerminal()
+        let reply = RecordingReply()
+        var arguments = args()
+        arguments[EcrArgs.receiptTimeout] = 30
+
+        handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+        wait(for: [reply.answered], timeout: 2)
+
+        XCTAssertEqual(.some(30), terminal.lastReceiptTimeout)
+    }
+
+    func testNoResultScreenTimeIsSentAsNil() {
+        let terminal = FakeTerminal()
+        let reply = RecordingReply()
+
+        handler(for: terminal).handle(method: EcrMethods.sale, arguments: args(), reply: reply)
+        wait(for: [reply.answered], timeout: 2)
+
+        XCTAssertEqual(.some(nil), terminal.lastReceiptTimeout)
+    }
+
+    func testAMalformedResultScreenTimeIsRefusedBeforeAnythingIsSent() {
+        for value: Any in ["30", 30.5] {
+            let terminal = FakeTerminal()
+            let reply = RecordingReply()
+            var arguments = args()
+            arguments[EcrArgs.receiptTimeout] = value
+
+            handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+
+            XCTAssertTrue(terminal.calls.isEmpty, "\(value)")
+            XCTAssertEqual(EcrErrorCodes.invalidArgument, reply.errors.first?.0, "\(value)")
+        }
     }
 
     func testASaleWithNoCustomFieldsSendsNone() {

@@ -169,6 +169,8 @@ switch (result) {
 
 Each outcome is explained in [Read the result](#read-the-result). For an unresolved one, follow [Resolve an unknown outcome](#resolve-an-unknown-outcome).
 
+The terminal keeps the result screen up for 15 seconds, then goes back to idle. To choose another time for this request, pass `receiptTimeout` in whole seconds from 1 to 60: `terminal.sale(amount, merchantReference: reference, receiptTimeout: 30)`. `voidTransaction`, `refund` and `settlement` take it too, over Wi‑Fi, the USB cable and Web Service (not app to app, where the payment app keeps its own 15 seconds). A value outside 1 to 60 throws `EcrArgumentError` before anything is sent; a terminal that receives one answers `30`.
+
 ### Void
 
 Cancels an earlier transaction for its full amount. No card. The first argument is the receipt number (STAN). `originalTerminalId` names another terminal when the original was not taken on this one. The void has its own merchant reference.

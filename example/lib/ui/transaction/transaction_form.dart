@@ -23,6 +23,7 @@ class TransactionFormState {
     this.originalReference = '',
     this.merchantReference = '',
     this.customFields = const <EcrCustomField>[],
+    this.receiptTimeout = '',
     this.errors = const FormErrors(),
   }) : originalDate = originalDate ?? DateTime.now();
 
@@ -55,6 +56,10 @@ class TransactionFormState {
   /// blank rows included. [validated] drops the blank rows and checks the rest.
   final List<EcrCustomField> customFields;
 
+  /// Seconds the terminal keeps the result screen up, as typed. Blank keeps
+  /// the terminal's default ([EcrReceiptTimeout.defaultSeconds]).
+  final String receiptTimeout;
+
   final FormErrors errors;
 
   bool get showOtherTerminalSwitch => type.allowsOtherTerminal;
@@ -69,6 +74,13 @@ class TransactionFormState {
   /// Custom receipt fields are a sale's only. The screen also hides them for
   /// an app-to-app terminal, which ignores them.
   bool get showCustomFields => type == EcrTransactionType.sale;
+
+  /// Every operation that ends on a result screen. Settlement reads the same
+  /// field from its own button.
+  bool get showReceiptTimeout =>
+      type == EcrTransactionType.sale ||
+      type == EcrTransactionType.voidTransaction ||
+      type == EcrTransactionType.refund;
 
   /// Whether another custom-field row may be added.
   bool get canAddCustomField =>
@@ -110,6 +122,7 @@ class TransactionFormState {
     String? originalReference,
     String? merchantReference,
     List<EcrCustomField>? customFields,
+    String? receiptTimeout,
     FormErrors? errors,
   }) =>
       TransactionFormState(
@@ -123,6 +136,7 @@ class TransactionFormState {
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
         customFields: customFields ?? this.customFields,
+        receiptTimeout: receiptTimeout ?? this.receiptTimeout,
         errors: errors ?? this.errors,
       );
 
@@ -130,10 +144,12 @@ class TransactionFormState {
   /// it cannot be sent.
   ///
   /// [allowCustomFields] is false for an app-to-app terminal: the editor is
-  /// hidden there and nothing it held is sent.
+  /// hidden there and nothing it held is sent. [allowReceiptTimeout] likewise:
+  /// app to app does not carry the result-screen time.
   (TransactionFormState, TransactionRequest?) validated(
     String terminalSerial, {
     bool allowCustomFields = true,
+    bool allowReceiptTimeout = true,
   }) {
     final EcrAmount amount = AmountLimits.amountOf(amountDigits);
 
@@ -168,6 +184,10 @@ class TransactionFormState {
     final String? customFieldsError =
         sendsCustomFields ? _customFieldsError(filledCustomFields) : null;
 
+    final bool sendsReceiptTimeout = showReceiptTimeout && allowReceiptTimeout;
+    final String? receiptTimeoutError =
+        sendsReceiptTimeout ? receiptTimeoutErrorOf(receiptTimeout) : null;
+
     final String? terminalError =
         showOriginalTerminal && originalTerminalId.trim().isEmpty
             ? 'Enter the terminal the original was taken on'
@@ -180,6 +200,7 @@ class TransactionFormState {
       originalReference: referenceError,
       merchantReference: merchantRefError,
       customFields: customFieldsError,
+      receiptTimeout: receiptTimeoutError,
     );
     if (validationErrors.any) {
       return (copyWith(errors: validationErrors), null);
@@ -207,9 +228,31 @@ class TransactionFormState {
           for (final EcrCustomField field in filledCustomFields)
             EcrCustomField(label: field.label.trim(), value: field.value),
         ],
+        receiptTimeout:
+            sendsReceiptTimeout ? receiptTimeoutSeconds(receiptTimeout) : null,
       ),
     );
   }
+
+  /// Why [text] cannot be sent as a result-screen time, or null when it can
+  /// (blank included: the terminal keeps its default).
+  static String? receiptTimeoutErrorOf(String text) {
+    final String trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    final int? seconds =
+        RegExp(r'^[0-9]+$').hasMatch(trimmed) ? int.tryParse(trimmed) : null;
+    if (seconds == null ||
+        seconds < EcrReceiptTimeout.minSeconds ||
+        seconds > EcrReceiptTimeout.maxSeconds) {
+      return 'Whole seconds, ${EcrReceiptTimeout.minSeconds} to '
+          '${EcrReceiptTimeout.maxSeconds}';
+    }
+    return null;
+  }
+
+  /// [text] as seconds, or null when blank or not sendable.
+  static int? receiptTimeoutSeconds(String text) =>
+      receiptTimeoutErrorOf(text) == null ? int.tryParse(text.trim()) : null;
 
   /// The rows the operator filled in; a row left entirely blank is skipped.
   static List<EcrCustomField> _filled(List<EcrCustomField> rows) =>
@@ -270,6 +313,7 @@ class FormErrors {
     this.originalReference,
     this.merchantReference,
     this.customFields,
+    this.receiptTimeout,
   });
 
   final String? amount;
@@ -281,11 +325,15 @@ class FormErrors {
   /// The first custom-field row that cannot be sent, and why.
   final String? customFields;
 
+  /// Why the result-screen time cannot be sent.
+  final String? receiptTimeout;
+
   bool get any =>
       amount != null ||
       receiptNumber != null ||
       originalTerminalId != null ||
       originalReference != null ||
       merchantReference != null ||
-      customFields != null;
+      customFields != null ||
+      receiptTimeout != null;
 }
