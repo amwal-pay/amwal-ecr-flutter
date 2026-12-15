@@ -127,21 +127,24 @@ internal class EcrCallHandler(
     private fun sale(call: Call, reply: EcrReply) {
         val amount = call.requiredAmount()
         val customFields = call.customFields
+        val receiptTimeout = call.receiptTimeout
         call.run(reply, EcrMapping::result) {
-            it.sale(amount, call.merchantReference, customFields)
+            it.sale(amount, call.merchantReference, customFields, receiptTimeout)
         }
     }
 
     private fun voidTransaction(call: Call, reply: EcrReply) {
         val receiptNumber = call.requiredReceiptNumber("A void")
+        val receiptTimeout = call.receiptTimeout
         call.run(reply, EcrMapping::result) {
-            it.void(receiptNumber, call.originalTerminalId, call.merchantReference)
+            it.void(receiptNumber, call.originalTerminalId, call.merchantReference, receiptTimeout)
         }
     }
 
     private fun refund(call: Call, reply: EcrReply) {
         val amount = call.requiredAmount()
         val receiptNumber = call.requiredReceiptNumber("A refund")
+        val receiptTimeout = call.receiptTimeout
         call.run(reply, EcrMapping::result) {
             it.refund(
                 amount,
@@ -149,6 +152,7 @@ internal class EcrCallHandler(
                 call.transactionDate,
                 call.originalTerminalId,
                 call.merchantReference,
+                receiptTimeout,
             )
         }
     }
@@ -245,8 +249,9 @@ internal class EcrCallHandler(
             )
             return
         }
+        val receiptTimeout = call.receiptTimeout
         call.run(reply, EcrMapping::settlement) {
-            it.settlement(call.merchantReference)
+            it.settlement(call.merchantReference, receiptTimeout)
         }
     }
 
@@ -485,6 +490,20 @@ internal class EcrCallHandler(
                     )
                 }
                 else -> throw EcrInvalidArgument("\"${EcrArgs.CUSTOM_FIELDS}\" must be a list")
+            }
+
+        /**
+         * Seconds the terminal keeps the result screen up, or null for its
+         * default. Dart sends an `int`; the channel may widen it to `Long`.
+         * Anything else is a broken call, refused here rather than sent.
+         */
+        val receiptTimeout: Int?
+            get() = when (val raw = map[EcrArgs.RECEIPT_TIMEOUT]) {
+                null -> null
+                is Int -> raw
+                is Long -> raw.toInt().takeIf { it.toLong() == raw }
+                    ?: throw EcrInvalidArgument("\"${EcrArgs.RECEIPT_TIMEOUT}\" is out of range")
+                else -> throw EcrInvalidArgument("\"${EcrArgs.RECEIPT_TIMEOUT}\" must be a whole number")
             }
 
         fun terminal(factory: EcrTerminalFactory): EcrTerminalPort =

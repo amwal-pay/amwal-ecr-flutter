@@ -7,8 +7,8 @@ outcome _means_ is breaking, however small the diff.
 
 ## 0.6.0
 
-Custom receipt fields on a sale. Needs Android `ecr-sdk` **1.0.13** and iOS
-`AmwalECR` **0.4.0**.
+Custom receipt fields on a sale, and the time a result stays on screen. Needs
+Android `ecr-sdk` **1.0.13** and iOS `AmwalECR` **0.4.0**.
 
 ### Added
 
@@ -34,6 +34,20 @@ Custom receipt fields on a sale. Needs Android `ecr-sdk` **1.0.13** and iOS
 - `EcrResponseCode.formatError` (`30`): a request field is malformed (today,
   `customField`); nothing was started. Counted as terminal-generated, and not
   an unknown outcome.
+- **`receiptTimeout`**: how many seconds the terminal keeps the result screen
+  (approved, declined, or the settlement summary) up before it goes back to
+  idle. Whole seconds, 1 to 60; left out, the terminal keeps its default of 15.
+  - A named `int? receiptTimeout` on `sale`, `startSale`, `voidTransaction`,
+    `startVoid`, `refund`, `startRefund`, `run`, `startRun` and `settlement`;
+    existing calls compile unchanged.
+  - New `EcrReceiptTimeout` with `minSeconds` (1), `maxSeconds` (60) and
+    `defaultSeconds` (15).
+  - Out of range throws `EcrArgumentError` before anything is sent.
+  - Sent as a JSON number, `"receiptTimeout":30`, signed with the rest of the
+    message, over every transport — app to app included. Over Web Service it is
+    text, `"receiptTimeout":"30"`: the Hub's API takes a string. A terminal that
+    receives an invalid value answers `30`.
+  - Method channel: new argument `receiptTimeout` (an `int`, or null).
 
 ### Changed (breaking)
 

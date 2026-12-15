@@ -27,6 +27,7 @@ final class EcrRequest {
     this.originalMerchantReference = '',
     this.receiptImage,
     this.customFields = const <EcrCustomField>[],
+    this.receiptTimeout,
   });
 
   /// Client-generated handle, so a cancel can name this call.
@@ -78,6 +79,11 @@ final class EcrRequest {
   /// labels trimmed. Empty on every other call.
   final List<EcrCustomField> customFields;
 
+  /// Seconds the terminal keeps the result screen up, already checked to be
+  /// 1 to 60. Null keeps the terminal's default, and on every call that has no
+  /// result screen.
+  final int? receiptTimeout;
+
   /// The argument map as it crosses the channel.
   ///
   /// Amounts go as a decimal string in major units. The host converts to minor
@@ -118,6 +124,7 @@ final class EcrRequest {
               EcrCustomFieldKeys.value: field.value,
             },
         ],
+        EcrArgs.receiptTimeout: receiptTimeout,
       };
 
   @override

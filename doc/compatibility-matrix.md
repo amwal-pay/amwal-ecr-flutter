@@ -15,7 +15,7 @@ discovered.
 
 |                  |                                                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `amwal_ecr`      | 0.6.0 (see [CHANGELOG](../CHANGELOG.md) — AmwalECR 0.4.0 / ecr-sdk 1.0.13: sale `customFields`, response code 30)                    |
+| `amwal_ecr`      | 0.6.0 (see [CHANGELOG](../CHANGELOG.md) — AmwalECR 0.4.0 / ecr-sdk 1.0.13: sale `customFields`, `receiptTimeout`, response code 30) |
 | Dart SDK         | `>=3.5.0 <4.0.0` — the API uses sealed classes and pattern matching                                                                 |
 | Flutter          | `>=3.22.0`                                                                                                                          |
 | Protocol version | `1` (the `version` field in every request)                                                                                          |
@@ -140,15 +140,15 @@ checkable claim rather than an assurance.
 | Operation | Android | iOS | Windows | Notes |
 |---|---|---|---|---|
 | `isReachable` / `probeReachability` | ✔ | ✔ | ✔ | Bounded by `probeTimeout`; app-to-app probes install/willingness |
-| `sale` | ✔ | ✔ | ✔ | Optional `customFields` (≤10, printed on the receipt) over Wi‑Fi, USB cable and Web Service; not app to app |
-| `voidTransaction` | ✔ | ✔ | ✔ | |
-| `refund` | ✔ | ✔ | ✔ | |
+| `sale` | ✔ | ✔ | ✔ | Optional `customFields` (≤10, printed on the receipt) over Wi‑Fi, USB cable and Web Service; not app to app. Optional `receiptTimeout` (1–60 s) |
+| `voidTransaction` | ✔ | ✔ | ✔ | Optional `receiptTimeout` (1–60 s) |
+| `refund` | ✔ | ✔ | ✔ | Optional `receiptTimeout` (1–60 s) |
 | `inquire` | ✔ | ✔ | ✔ | Answered while the terminal is busy |
 | `inquireByReference` | ✔ | ✔ | ✔ | The lookup after an answer goes missing |
 | `receipt` | ✔ | ✔ | ✔ | Not over Web Service (`supportsReceipt`) |
 | `signOn` | ✔ | ✔ | ✔ | Wi‑Fi / USB cable only (`supportsSignOn`); not Web Service or app to app |
 | `closeReceipt` | ✔ | ✔ | ✔ | Wi‑Fi, USB cable, and Web Service (`/Ecr/closeReceipt`, needs the sale / void / refund reference). Not app to app. iOS: Wi‑Fi and Web Service. Windows: Wi‑Fi and Web Service |
-| `settlement` | ✔ | ✔ | ✔ | Wi‑Fi, USB cable, app to app, and Web Service (`/Ecr/settle`). Windows: Wi‑Fi and Web Service. iOS: Wi‑Fi and Web Service |
+| `settlement` | ✔ | ✔ | ✔ | Wi‑Fi, USB cable, app to app, and Web Service (`/Ecr/settle`). Windows: Wi‑Fi and Web Service. iOS: Wi‑Fi and Web Service. Optional `receiptTimeout` (1–60 s) |
 | `printReceipt` | ✔ | ✘ | ✘ | **App to app only** (Android). Image width **384 px**, size **≤ 15 MB**. Wi‑Fi / USB / Web Service refuse before the host; iOS / Windows answer the same way |
 | `cancel` | ✔ | ✔ | ✔ | Same observable behaviour; different mechanism — see §6 |
 
@@ -183,13 +183,13 @@ implied:
 | Operation | `appToApp` | Notes |
 |---|---|---|
 | `isReachable` / `probeReachability` | ✔ | Resolves the payment app. Launches nothing |
-| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers. A sale's `customFields` are not forwarded — the payment app ignores them over app to app |
+| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers. A sale's `customFields` are not forwarded — the payment app ignores them over app to app. `receiptTimeout` is forwarded: the answer comes back when the result closes, after that many seconds at most |
 | `inquire` / `inquireByReference` | ✔ | Never refused locally: the only way out of an unknown outcome |
 | `receipt` | ✔ | Same record as Wi‑Fi; costs another handover the operator watches |
 | `printReceipt` | ✔ | Intent `com.amwalpay.pos.ecr.PRINT` with a required image (width **384 px**, size **≤ 15 MB**). Returns `EcrPrintOutcome` (`status` + `message` separate). Not on Wi‑Fi / USB / Web Service |
 | `signOn` | ✘ | Deliberately excluded — a handover only to learn the next refusal |
 | `closeReceipt` | ✘ | Receipt already dismissed when the answer arrives |
-| `settlement` | ✔ | The payment app settles and shows the summary; the answer comes back when it closes (≤ 15 s) |
+| `settlement` | ✔ | The payment app settles and shows the summary; the answer comes back when it closes (≤ 15 s, or ≤ `receiptTimeout`) |
 | `cancel` | ✔ | Stops waiting. It cannot dismiss the payment app's screen — see §6.4 |
 
 ---

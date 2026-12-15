@@ -53,6 +53,7 @@ class EcrCallHandlerTest {
         var lastmerchantReference: String? = null
         var lastOriginalReference: String? = null
         var lastCustomFields: List<EcrCustomField>? = null
+        val receiptTimeouts = mutableListOf<Int?>()
 
         private suspend fun waitIfHeld() {
             gate?.await()
@@ -79,8 +80,10 @@ class EcrCallHandlerTest {
             amount: BigDecimal,
             merchantReference: String,
             customFields: List<EcrCustomField>,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "sale"
+            receiptTimeouts += receiptTimeout
             lastAmount = amount
             lastmerchantReference = merchantReference
             lastCustomFields = customFields
@@ -92,8 +95,10 @@ class EcrCallHandlerTest {
             receiptNumber: String,
             originalTerminalId: String,
             merchantReference: String,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "void"
+            receiptTimeouts += receiptTimeout
             lastReceiptNumber = receiptNumber
             lastOriginalTerminalId = originalTerminalId
             lastmerchantReference = merchantReference
@@ -107,8 +112,10 @@ class EcrCallHandlerTest {
             transactionDate: String,
             originalTerminalId: String,
             merchantReference: String,
+            receiptTimeout: Int?,
         ): EcrResult {
             calls += "refund"
+            receiptTimeouts += receiptTimeout
             lastAmount = amount
             lastReceiptNumber = receiptNumber
             lastTransactionDate = transactionDate
@@ -176,8 +183,9 @@ class EcrCallHandlerTest {
             return EcrReceiptClosed.Idle(merchantReference, "{}")
         }
 
-        override suspend fun settlement(merchantReference: String): EcrSettlement {
+        override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement {
             calls += "settlement"
+            receiptTimeouts += receiptTimeout
             lastmerchantReference = merchantReference
             waitIfHeld()
             return EcrSettlement.NothingToSettle(merchantReference, "There are no transactions to settle", "{}")
@@ -284,6 +292,41 @@ class EcrCallHandlerTest {
                 terminal.lastCustomFields,
             )
             assertEquals(1, reply.answerCount)
+        }
+
+    @Test
+    fun `the result-screen time reaches the terminal on every operation that has one`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val terminal = FakeTerminal()
+
+            handlerFor(terminal, this).handle(EcrMethods.SALE, args() + (EcrArgs.RECEIPT_TIMEOUT to 30), RecordingReply())
+            handlerFor(terminal, this).handle(
+                EcrMethods.VOID,
+                args(amount = null, receiptNumber = "24") + (EcrArgs.RECEIPT_TIMEOUT to 5),
+                RecordingReply(),
+            )
+            handlerFor(terminal, this).handle(
+                EcrMethods.REFUND,
+                args(receiptNumber = "24", transactionDate = "20261214") + (EcrArgs.RECEIPT_TIMEOUT to 60L),
+                RecordingReply(),
+            )
+            handlerFor(terminal, this).handle(EcrMethods.SETTLEMENT, args(amount = null), RecordingReply())
+
+            assertEquals(listOf<Int?>(30, 5, 60, null), terminal.receiptTimeouts)
+        }
+
+    @Test
+    fun `a malformed result-screen time is refused before anything is sent`() =
+        runTest(UnconfinedTestDispatcher()) {
+            for (bad in listOf<Any>("30", 30.0, Long.MAX_VALUE)) {
+                val terminal = FakeTerminal()
+                val reply = RecordingReply()
+
+                handlerFor(terminal, this).handle(EcrMethods.SALE, args() + (EcrArgs.RECEIPT_TIMEOUT to bad), reply)
+
+                assertEquals(EcrErrorCodes.INVALID_ARGUMENT, reply.errors.single().first, "$bad")
+                assertEquals(emptyList<String>(), terminal.calls)
+            }
         }
 
     @Test
@@ -544,6 +587,7 @@ class EcrCallHandlerTest {
                     amount: BigDecimal,
                     merchantReference: String,
                     customFields: List<EcrCustomField>,
+                    receiptTimeout: Int?,
                 ): EcrResult =
                     throw IllegalStateException("the SDK fell over")
             }

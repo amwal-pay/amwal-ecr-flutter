@@ -66,24 +66,28 @@ final class SdkOpenedSessionPort: EcrTerminalPort {
     func sale(
         amount: Decimal,
         merchantReference: String,
-        customFields: [EcrCustomField]
+        customFields: [EcrCustomField],
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         try session.sale(
             amount: amount,
             merchantReference: merchantReference,
-            customFields: customFields
+            customFields: customFields,
+            receiptTimeout: receiptTimeout
         )
     }
 
     func void(
         receiptNumber: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         try session.void(
             receiptNumber: receiptNumber,
             originalTerminalId: originalTerminalId,
-            merchantReference: merchantReference
+            merchantReference: merchantReference,
+            receiptTimeout: receiptTimeout
         )
     }
 
@@ -92,14 +96,16 @@ final class SdkOpenedSessionPort: EcrTerminalPort {
         receiptNumber: String,
         transactionDate: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         try session.refund(
             amount: amount,
             receiptNumber: receiptNumber,
             transactionDate: transactionDate,
             originalTerminalId: originalTerminalId,
-            merchantReference: merchantReference
+            merchantReference: merchantReference,
+            receiptTimeout: receiptTimeout
         )
     }
 
@@ -159,8 +165,8 @@ final class SdkOpenedSessionPort: EcrTerminalPort {
         )
     }
 
-    func settlement(merchantReference: String) throws -> EcrSettlement {
-        try session.settlement(merchantReference: merchantReference)
+    func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement {
+        try session.settlement(merchantReference: merchantReference, receiptTimeout: receiptTimeout)
     }
 
     func cancel() { session.cancel() }
@@ -184,13 +190,15 @@ final class UnsupportedEcrTerminalPort: EcrTerminalPort {
     func sale(
         amount: Decimal,
         merchantReference: String,
-        customFields: [EcrCustomField]
+        customFields: [EcrCustomField],
+        receiptTimeout: Int?
     ) throws -> EcrResult { try unsupported() }
 
     func void(
         receiptNumber: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult { try unsupported() }
 
     func refund(
@@ -198,7 +206,8 @@ final class UnsupportedEcrTerminalPort: EcrTerminalPort {
         receiptNumber: String,
         transactionDate: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult { try unsupported() }
 
     func inquire(
@@ -235,7 +244,7 @@ final class UnsupportedEcrTerminalPort: EcrTerminalPort {
         throw EcrInvalidArgument(message)
     }
 
-    func settlement(merchantReference: String) throws -> EcrSettlement {
+    func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement {
         throw EcrInvalidArgument(message)
     }
 
@@ -268,7 +277,8 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
     func sale(
         amount: Decimal,
         merchantReference: String,
-        customFields: [EcrCustomField]
+        customFields: [EcrCustomField],
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         configFailed(merchantReference)
     }
@@ -276,7 +286,8 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
     func void(
         receiptNumber: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         configFailed(merchantReference)
     }
@@ -286,7 +297,8 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
         receiptNumber: String,
         transactionDate: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult {
         configFailed(merchantReference)
     }
@@ -329,7 +341,7 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
         .failed(merchantReference: merchantReference, failure: .malformed(message))
     }
 
-    func settlement(merchantReference: String) throws -> EcrSettlement {
+    func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement {
         .failed(merchantReference: merchantReference, failure: .malformed(message))
     }
 

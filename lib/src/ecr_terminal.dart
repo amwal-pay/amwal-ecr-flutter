@@ -13,6 +13,7 @@ import 'model/ecr_print_outcome.dart';
 import 'model/ecr_reachability.dart';
 import 'model/ecr_receipt.dart';
 import 'model/ecr_receipt_closed.dart';
+import 'model/ecr_receipt_timeout.dart';
 import 'model/ecr_settlement.dart';
 import 'model/ecr_sign_on.dart';
 import 'model/ecr_result.dart';
@@ -198,17 +199,25 @@ final class EcrTerminal {
   /// the rules. Sent as the request's `customField` over Wi‑Fi, USB cable and
   /// Web Service; ignored over app to app. Throws [EcrArgumentError] when one
   /// breaks a rule, before anything is sent.
+  ///
+  /// [receiptTimeout] is how many seconds the terminal keeps the result screen
+  /// up before it goes back to idle — whole seconds, [EcrReceiptTimeout.minSeconds]
+  /// to [EcrReceiptTimeout.maxSeconds]. Null keeps the terminal's default
+  /// ([EcrReceiptTimeout.defaultSeconds]). Throws [EcrArgumentError] when out
+  /// of range, before anything is sent.
   Future<EcrResult> sale(
     EcrAmount amount, {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) =>
       startSale(
         amount,
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        receiptTimeout: receiptTimeout,
       ).result;
 
   /// [sale], with a handle so it can be cancelled while it runs.
@@ -217,6 +226,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) =>
       startRun(
         EcrTransactionType.sale,
@@ -224,6 +234,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        receiptTimeout: receiptTimeout,
       );
 
   /// Cancels an earlier transaction in full, by the receipt number printed on
@@ -238,17 +249,25 @@ final class EcrTerminal {
   ///
   /// [merchantReference] names the cancellation, not the transaction being
   /// cancelled — that one is named by [receiptNumber].
+  ///
+  /// [receiptTimeout] is how many seconds the terminal keeps the result screen
+  /// up before it goes back to idle — whole seconds, [EcrReceiptTimeout.minSeconds]
+  /// to [EcrReceiptTimeout.maxSeconds]. Null keeps the terminal's default
+  /// ([EcrReceiptTimeout.defaultSeconds]). Throws [EcrArgumentError] when out
+  /// of range, before anything is sent.
   Future<EcrResult> voidTransaction(
     String receiptNumber, {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    int? receiptTimeout,
   }) =>
       startVoid(
         receiptNumber,
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         operationId: operationId,
+        receiptTimeout: receiptTimeout,
       ).result;
 
   /// [voidTransaction], with a handle so it can be cancelled while it runs.
@@ -257,6 +276,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    int? receiptTimeout,
   }) =>
       startRun(
         EcrTransactionType.voidTransaction,
@@ -264,6 +284,7 @@ final class EcrTerminal {
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         operationId: operationId,
+        receiptTimeout: receiptTimeout,
       );
 
   /// Returns money against an earlier transaction, in full or in part. The
@@ -271,6 +292,12 @@ final class EcrTerminal {
   ///
   /// [transactionDate] is the day the original was taken, as `yyyyMMdd` — a
   /// receipt number is only unique within a terminal's day.
+  ///
+  /// [receiptTimeout] is how many seconds the terminal keeps the result screen
+  /// up before it goes back to idle — whole seconds, [EcrReceiptTimeout.minSeconds]
+  /// to [EcrReceiptTimeout.maxSeconds]. Null keeps the terminal's default
+  /// ([EcrReceiptTimeout.defaultSeconds]). Throws [EcrArgumentError] when out
+  /// of range, before anything is sent.
   Future<EcrResult> refund(
     EcrAmount amount, {
     required String receiptNumber,
@@ -278,6 +305,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    int? receiptTimeout,
   }) =>
       startRefund(
         amount,
@@ -286,6 +314,7 @@ final class EcrTerminal {
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         operationId: operationId,
+        receiptTimeout: receiptTimeout,
       ).result;
 
   /// [refund], with a handle so it can be cancelled while it runs.
@@ -296,6 +325,7 @@ final class EcrTerminal {
     String originalTerminalId = '',
     String merchantReference = '',
     String? operationId,
+    int? receiptTimeout,
   }) =>
       startRun(
         EcrTransactionType.refund,
@@ -305,6 +335,7 @@ final class EcrTerminal {
         originalTerminalId: originalTerminalId,
         merchantReference: merchantReference,
         operationId: operationId,
+        receiptTimeout: receiptTimeout,
       );
 
   /// Runs any operation that moves money.
@@ -317,7 +348,7 @@ final class EcrTerminal {
   ///
   /// Throws [EcrArgumentError] when the operation's own requirements are not
   /// met. Nothing is sent in that case. [customFields] are a sale's only; any
-  /// other type refuses them.
+  /// other type refuses them. [receiptTimeout] is as on [sale].
   Future<EcrResult> run(
     EcrTransactionType type, {
     EcrAmount? amount,
@@ -327,6 +358,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) =>
       startRun(
         type,
@@ -337,6 +369,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        receiptTimeout: receiptTimeout,
       ).result;
 
   /// [run], with a handle so it can be cancelled while it runs.
@@ -349,6 +382,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) {
     if (!type.movesMoney) {
       throw EcrArgumentError(
@@ -383,6 +417,7 @@ final class EcrTerminal {
       );
     }
     final List<EcrCustomField> fields = _checkCustomFields(customFields);
+    _checkReceiptTimeout(receiptTimeout);
 
     final String id = operationId ?? _newOperationId();
     final EcrRequest request = _request(
@@ -393,6 +428,7 @@ final class EcrTerminal {
       originalTerminalId: originalTerminalId,
       merchantReference: merchantReference,
       customFields: fields,
+      receiptTimeout: receiptTimeout,
     );
 
     if (!transport.isSupportedByPlugin) {
@@ -734,7 +770,9 @@ final class EcrTerminal {
   /// [EcrSettlementNotSettled] with `96`, and from anywhere other than its
   /// idle screen or a receipt with `91`. It shows the settlement summary,
   /// prints the settlement receipt when it prints at all, and puts the summary
-  /// away 15 seconds later; [closeReceipt] puts it away sooner.
+  /// away 15 seconds later — or after [receiptTimeout] seconds, 1 to 60, when
+  /// given; [closeReceipt] puts it away sooner. An out-of-range
+  /// [receiptTimeout] throws [EcrArgumentError] before anything is sent.
   ///
   /// Wi‑Fi, USB cable, app to app, and Web Service. Web Service posts
   /// `/Ecr/settle` (identity only — no amount). A terminal too old to know
@@ -742,8 +780,10 @@ final class EcrTerminal {
   Future<EcrSettlement> settlement({
     String merchantReference = '',
     String? operationId,
+    int? receiptTimeout,
   }) {
     _checkReference(merchantReference);
+    _checkReceiptTimeout(receiptTimeout);
 
     final String id = operationId ?? _newOperationId();
     if (!transport.supportsSettlement) {
@@ -758,7 +798,11 @@ final class EcrTerminal {
     return _operation<EcrSettlement>(
       id,
       _platform.settlement(
-        _request(operationId: id, merchantReference: merchantReference),
+        _request(
+          operationId: id,
+          merchantReference: merchantReference,
+          receiptTimeout: receiptTimeout,
+        ),
       ),
     ).result;
   }
@@ -835,6 +879,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String originalMerchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) =>
       EcrRequest(
         operationId: operationId,
@@ -849,6 +894,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         originalMerchantReference: originalMerchantReference,
         customFields: customFields,
+        receiptTimeout: receiptTimeout,
       );
 
   EcrOperation<T> _operation<T extends Object>(String id, Future<T> result) =>
@@ -947,6 +993,10 @@ final class EcrTerminal {
       );
     }
   }
+
+  /// Refuses a result-screen time the terminal would answer `30` to.
+  static void _checkReceiptTimeout(int? seconds) =>
+      EcrReceiptTimeout.check(seconds);
 
   /// Custom fields the wire format can carry, with their labels trimmed.
   ///

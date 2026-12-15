@@ -1,5 +1,6 @@
 import '../../model/ecr_config.dart';
 import '../../model/ecr_custom_field.dart';
+import '../../model/ecr_receipt_timeout.dart';
 import '../../model/ecr_errors.dart';
 import '../../model/ecr_transaction_type.dart';
 import '../ecr_custom_field_wire.dart';
@@ -24,11 +25,17 @@ abstract final class EcrWebServiceMessage {
     int? amountMinorUnits,
     String stan = '',
     String originalTransactionDate = '',
+
     /// Set for inquiry-by-reference; ignored for stan-based inquiry.
     String originalMerchantReference = '',
     String merchantReference = '',
+
     /// Sale only; ignored for every other type. Left out when empty.
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+
+    /// Sale, void, refund and settlement; a JSON number of seconds. Left out
+    /// when null.
+    int? receiptTimeout,
     String transactionDateTime = '',
     DateTime? now,
   }) {
@@ -58,6 +65,7 @@ abstract final class EcrWebServiceMessage {
         ecrId: ecrId,
         merchantReference: merchantReference,
         transactionDateTime: transactionDateTime,
+        receiptTimeout: receiptTimeout,
         now: now,
       );
     }
@@ -82,6 +90,14 @@ abstract final class EcrWebServiceMessage {
       // (`RequestDateTimeIsRequired` when omitted); always the same instant.
       'requestDateTime': wireDateTime,
     };
+    // A string of digits on Web Service (the Hub's DTO takes text); the local
+    // links send a JSON number. Signed as receiptTimeout=N either way.
+    // Checked here too, not only by EcrTerminal: the backend does not refuse
+    // an invalid value (it drops it), so nothing out of range may leave.
+    if (receiptTimeout != null && EcrReceiptTimeout.appliesTo(type)) {
+      body[receiptTimeoutWireKey] =
+          EcrReceiptTimeout.check(receiptTimeout).toString();
+    }
 
     switch (type) {
       case EcrTransactionType.sale:
@@ -184,6 +200,9 @@ abstract final class EcrWebServiceMessage {
     String ecrId = 'ECR01',
     String merchantReference = '',
     String transactionDateTime = '',
+
+    /// Settlement only; reachability never passes it.
+    int? receiptTimeout,
     DateTime? now,
   }) {
     final String reference =
@@ -202,6 +221,11 @@ abstract final class EcrWebServiceMessage {
       'transactionDateTime': wireDateTime,
       'requestDateTime': wireDateTime,
     };
+    // Text on Web Service, as for a sale.
+    if (receiptTimeout != null) {
+      body[receiptTimeoutWireKey] =
+          EcrReceiptTimeout.check(receiptTimeout).toString();
+    }
     final Map<String, Object?> json = secureHashKey.isEmpty
         ? body
         : WebServiceSecureHash.withHash(body, secureHashKey);

@@ -30,12 +30,14 @@ internal interface EcrTerminalPort {
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField> = emptyList(),
+        receiptTimeout: Int? = null,
     ): EcrResult
 
     suspend fun void(
         receiptNumber: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int? = null,
     ): EcrResult
 
     suspend fun refund(
@@ -44,6 +46,7 @@ internal interface EcrTerminalPort {
         transactionDate: String,
         originalTerminalId: String,
         merchantReference: String,
+        receiptTimeout: Int? = null,
     ): EcrResult
 
     suspend fun inquire(
@@ -77,7 +80,7 @@ internal interface EcrTerminalPort {
     ): EcrReceiptClosed
 
     /** Asks the terminal to settle its current batch. */
-    suspend fun settlement(merchantReference: String): EcrSettlement
+    suspend fun settlement(merchantReference: String, receiptTimeout: Int? = null): EcrSettlement
 }
 
 /** Builds the port for one call's terminal. Replaced in tests. */

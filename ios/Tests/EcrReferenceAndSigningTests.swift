@@ -49,7 +49,8 @@ final class EcrReferenceAndSigningTests: XCTestCase {
         func sale(
             amount: Decimal,
             merchantReference: String,
-            customFields: [EcrCustomField]
+            customFields: [EcrCustomField],
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             calls.append("sale")
             lastMerchantReference = merchantReference
@@ -59,7 +60,8 @@ final class EcrReferenceAndSigningTests: XCTestCase {
         func void(
             receiptNumber: String,
             originalTerminalId: String,
-            merchantReference: String
+            merchantReference: String,
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             calls.append("void")
             lastMerchantReference = merchantReference
@@ -71,7 +73,8 @@ final class EcrReferenceAndSigningTests: XCTestCase {
             receiptNumber: String,
             transactionDate: String,
             originalTerminalId: String,
-            merchantReference: String
+            merchantReference: String,
+            receiptTimeout: Int?
         ) throws -> EcrResult {
             calls.append("refund")
             lastMerchantReference = merchantReference
@@ -128,7 +131,7 @@ final class EcrReferenceAndSigningTests: XCTestCase {
             return .idle(merchantReference: merchantReference, raw: "{}")
         }
 
-        func settlement(merchantReference: String) throws -> EcrSettlement {
+        func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement {
             calls.append("settlement")
             lastMerchantReference = merchantReference
             return .nothingToSettle(

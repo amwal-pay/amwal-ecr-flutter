@@ -125,6 +125,7 @@ class TransactionRequest {
     this.originalReference = '',
     this.merchantReference = '',
     this.customFields = const <EcrCustomField>[],
+    this.receiptTimeout,
   });
 
   final EcrTransactionType type;
@@ -153,6 +154,9 @@ class TransactionRequest {
   /// Labelled lines for a sale's receipt, labels trimmed. Empty otherwise.
   final List<EcrCustomField> customFields;
 
+  /// Seconds the terminal keeps the result screen up; null keeps its default.
+  final int? receiptTimeout;
+
   /// Whether this names its original by reference rather than receipt number.
   bool get looksUpByReference => originalReference.trim().isNotEmpty;
 
@@ -171,5 +175,6 @@ class TransactionRequest {
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
         customFields: customFields,
+        receiptTimeout: receiptTimeout,
       );
 }

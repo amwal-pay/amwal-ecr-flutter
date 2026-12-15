@@ -17,13 +17,15 @@ protocol EcrTerminalPort: AnyObject {
     func sale(
         amount: Decimal,
         merchantReference: String,
-        customFields: [EcrCustomField]
+        customFields: [EcrCustomField],
+        receiptTimeout: Int?
     ) throws -> EcrResult
 
     func void(
         receiptNumber: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult
 
     func refund(
@@ -31,7 +33,8 @@ protocol EcrTerminalPort: AnyObject {
         receiptNumber: String,
         transactionDate: String,
         originalTerminalId: String,
-        merchantReference: String
+        merchantReference: String,
+        receiptTimeout: Int?
     ) throws -> EcrResult
 
     func inquire(
@@ -62,7 +65,7 @@ protocol EcrTerminalPort: AnyObject {
         originalMerchantReference: String
     ) throws -> EcrReceiptClosed
 
-    func settlement(merchantReference: String) throws -> EcrSettlement
+    func settlement(merchantReference: String, receiptTimeout: Int?) throws -> EcrSettlement
 
     func cancel()
 }

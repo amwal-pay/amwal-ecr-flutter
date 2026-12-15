@@ -39,6 +39,7 @@ final class WebServiceEcrClient {
     required EcrAmount amount,
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    int? receiptTimeout,
   }) async {
     final (int, int)? ids = _backendIds();
     if (ids == null) return _invalidIds();
@@ -55,6 +56,7 @@ final class WebServiceEcrClient {
       amountMinorUnits: amount.toMinorUnits(config.minorUnitDigits).toInt(),
       merchantReference: merchantReference,
       customFields: customFields,
+      receiptTimeout: receiptTimeout,
     );
 
     final Map<String, Object?> response =
@@ -70,6 +72,7 @@ final class WebServiceEcrClient {
   Future<EcrResult> voidTransaction({
     required String receiptNumber,
     String merchantReference = '',
+    int? receiptTimeout,
   }) async {
     final (int, int)? ids = _backendIds();
     if (ids == null) return _invalidIds();
@@ -85,6 +88,7 @@ final class WebServiceEcrClient {
       ecrId: config.ecrId,
       stan: receiptNumber,
       merchantReference: merchantReference,
+      receiptTimeout: receiptTimeout,
     );
 
     final Map<String, Object?> response =
@@ -102,6 +106,7 @@ final class WebServiceEcrClient {
     required String receiptNumber,
     required String transactionDate,
     String merchantReference = '',
+    int? receiptTimeout,
   }) async {
     final (int, int)? ids = _backendIds();
     if (ids == null) return _invalidIds();
@@ -119,6 +124,7 @@ final class WebServiceEcrClient {
       stan: receiptNumber,
       originalTransactionDate: transactionDate,
       merchantReference: merchantReference,
+      receiptTimeout: receiptTimeout,
     );
 
     final Map<String, Object?> response =
@@ -259,7 +265,10 @@ final class WebServiceEcrClient {
 
   /// Posts `/Ecr/settle`. Confirm with the cashier before calling: the Hub
   /// starts the close as soon as the request arrives.
-  Future<EcrSettlement> settlement({String merchantReference = ''}) async {
+  Future<EcrSettlement> settlement({
+    String merchantReference = '',
+    int? receiptTimeout,
+  }) async {
     final (int, int)? ids = _backendIds();
     if (ids == null) {
       return EcrSettlementFailed(
@@ -279,6 +288,7 @@ final class WebServiceEcrClient {
       currencyCode: config.currencyCode,
       ecrId: config.ecrId,
       merchantReference: merchantReference,
+      receiptTimeout: receiptTimeout,
     );
 
     final Map<String, Object?> response =
