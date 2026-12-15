@@ -142,7 +142,33 @@ void main() {
   group('on the Web Service body', () {
     const String key = EcrTestConfigs.SECURE_HASH_KEY_WEBSERVICE;
 
-    test('sale, void, refund and settle carry it as a signed number', () {
+    // The backend accepts an out-of-range value and silently drops it, so the
+    // body builder itself must refuse one, whoever calls it.
+    test('the body builder refuses out of range itself', () {
+      for (final int bad in <int>[0, -1, 61]) {
+        for (final EcrTransactionType type in <EcrTransactionType>[
+          EcrTransactionType.sale,
+          EcrTransactionType.settlement,
+        ]) {
+          expect(
+            () => EcrWebServiceMessage.build(
+              type: type,
+              merchantId: 13593,
+              terminalId: 742001,
+              terminalSerial: 'TW1',
+              secureHashKey: key,
+              amountMinorUnits: 1500,
+              merchantReference: 'ORD-1',
+              receiptTimeout: bad,
+            ),
+            throwsA(isA<EcrArgumentError>()),
+            reason: '$bad on ${type.name}',
+          );
+        }
+      }
+    });
+
+    test('sale, void, refund and settle carry it as signed text', () {
       for (final EcrTransactionType type in <EcrTransactionType>[
         EcrTransactionType.sale,
         EcrTransactionType.voidTransaction,

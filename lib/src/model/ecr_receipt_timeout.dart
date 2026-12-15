@@ -1,3 +1,4 @@
+import 'ecr_errors.dart';
 import 'ecr_transaction_type.dart';
 
 /// How long the terminal keeps a transaction's result screen up before it
@@ -22,6 +23,22 @@ abstract final class EcrReceiptTimeout {
 
   /// What the terminal uses when the request does not say, in seconds.
   static const int defaultSeconds = 15;
+
+  /// Returns [seconds] when it is null or within [minSeconds]..[maxSeconds];
+  /// otherwise throws [EcrArgumentError]. Every path that puts the field on
+  /// the wire calls this, so an invalid value never leaves the SDK. The Web
+  /// Service backend does not refuse one (it drops it), so this check is the
+  /// till's only warning there.
+  static int? check(int? seconds) {
+    if (seconds == null) return null;
+    if (seconds < minSeconds || seconds > maxSeconds) {
+      throw EcrArgumentError(
+        'receiptTimeout: must be from $minSeconds to $maxSeconds seconds, '
+        'was $seconds',
+      );
+    }
+    return seconds;
+  }
 
   /// Whether [type] ends on a result screen, and so may carry the value.
   static bool appliesTo(EcrTransactionType type) => switch (type) {

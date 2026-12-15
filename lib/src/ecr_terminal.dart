@@ -995,16 +995,8 @@ final class EcrTerminal {
   }
 
   /// Refuses a result-screen time the terminal would answer `30` to.
-  static void _checkReceiptTimeout(int? seconds) {
-    if (seconds == null) return;
-    if (seconds < EcrReceiptTimeout.minSeconds ||
-        seconds > EcrReceiptTimeout.maxSeconds) {
-      throw EcrArgumentError(
-        'receiptTimeout: must be from ${EcrReceiptTimeout.minSeconds} to '
-        '${EcrReceiptTimeout.maxSeconds} seconds, was $seconds',
-      );
-    }
-  }
+  static void _checkReceiptTimeout(int? seconds) =>
+      EcrReceiptTimeout.check(seconds);
 
   /// Custom fields the wire format can carry, with their labels trimmed.
   ///

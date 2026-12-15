@@ -92,8 +92,11 @@ abstract final class EcrWebServiceMessage {
     };
     // A string of digits on Web Service (the Hub's DTO takes text); the local
     // links send a JSON number. Signed as receiptTimeout=N either way.
+    // Checked here too, not only by EcrTerminal: the backend does not refuse
+    // an invalid value (it drops it), so nothing out of range may leave.
     if (receiptTimeout != null && EcrReceiptTimeout.appliesTo(type)) {
-      body[receiptTimeoutWireKey] = receiptTimeout.toString();
+      body[receiptTimeoutWireKey] =
+          EcrReceiptTimeout.check(receiptTimeout).toString();
     }
 
     switch (type) {
@@ -220,7 +223,8 @@ abstract final class EcrWebServiceMessage {
     };
     // Text on Web Service, as for a sale.
     if (receiptTimeout != null) {
-      body[receiptTimeoutWireKey] = receiptTimeout.toString();
+      body[receiptTimeoutWireKey] =
+          EcrReceiptTimeout.check(receiptTimeout).toString();
     }
     final Map<String, Object?> json = secureHashKey.isEmpty
         ? body
