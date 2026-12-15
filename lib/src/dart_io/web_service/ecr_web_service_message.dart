@@ -90,8 +90,10 @@ abstract final class EcrWebServiceMessage {
       // (`RequestDateTimeIsRequired` when omitted); always the same instant.
       'requestDateTime': wireDateTime,
     };
+    // A string of digits on Web Service (the Hub's DTO takes text); the local
+    // links send a JSON number. Signed as receiptTimeout=N either way.
     if (receiptTimeout != null && EcrReceiptTimeout.appliesTo(type)) {
-      body[receiptTimeoutWireKey] = receiptTimeout;
+      body[receiptTimeoutWireKey] = receiptTimeout.toString();
     }
 
     switch (type) {
@@ -216,7 +218,10 @@ abstract final class EcrWebServiceMessage {
       'transactionDateTime': wireDateTime,
       'requestDateTime': wireDateTime,
     };
-    if (receiptTimeout != null) body[receiptTimeoutWireKey] = receiptTimeout;
+    // Text on Web Service, as for a sale.
+    if (receiptTimeout != null) {
+      body[receiptTimeoutWireKey] = receiptTimeout.toString();
+    }
     final Map<String, Object?> json = secureHashKey.isEmpty
         ? body
         : WebServiceSecureHash.withHash(body, secureHashKey);

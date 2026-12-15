@@ -44,9 +44,8 @@ Android `ecr-sdk` **1.0.13** and iOS `AmwalECR` **0.4.0**.
     `defaultSeconds` (15).
   - Out of range throws `EcrArgumentError` before anything is sent.
   - Sent as a JSON number, `"receiptTimeout":30`, signed with the rest of the
-    message, over Wi‑Fi, USB cable and Web Service. Not app to app: there the
-    value is checked and then not sent, and the payment app keeps its own 15
-    seconds. A terminal that
+    message, over every transport — app to app included. Over Web Service it is
+    text, `"receiptTimeout":"30"`: the Hub's API takes a string. A terminal that
     receives an invalid value answers `30`.
   - Method channel: new argument `receiptTimeout` (an `int`, or null).
 

@@ -161,7 +161,8 @@ void main() {
           merchantReference: 'ORD-1',
           receiptTimeout: 30,
         );
-        expect(body['receiptTimeout'], 30, reason: type.name);
+        // Text on Web Service: the Hub's DTO takes a string.
+        expect(body['receiptTimeout'], '30', reason: type.name);
         expect(
           body[WebServiceSecureHash.field],
           WebServiceSecureHash.signBody(body, key),

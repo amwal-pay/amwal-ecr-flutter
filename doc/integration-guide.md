@@ -372,16 +372,15 @@ await terminal.settlement(receiptTimeout: 45);
 ```
 
 `sale`, `voidTransaction`, `refund`, `run` (and their `start…` forms) and
-`settlement` take it, over Wi‑Fi, the USB cable and Web Service. **Not over app
-to app**: the value is checked and then not sent, and the payment app keeps its
-own 15 seconds there. Left out (or
+`settlement` take it, over every transport, app to app included. Left out (or
 `null`) the terminal keeps its default, `EcrReceiptTimeout.defaultSeconds`. A
 value outside `EcrReceiptTimeout.minSeconds`–`maxSeconds` throws
 `EcrArgumentError` before anything is sent. It travels as a JSON number,
 `"receiptTimeout":30`, signed with the rest of the message; a terminal that
 receives an invalid one answers `30` (`EcrResponseCode.formatError`) and starts
 nothing. The operator's Close and `closeReceipt()` still put the screen away
-sooner.
+sooner. Over app to app the answer comes back when the result closes, so a
+longer time also means a later answer.
 
 ### Void
 
@@ -542,8 +541,7 @@ switch (settlement) {
 The terminal must be free — a transaction in progress answers `96` — and a
 receipt still on screen is replaced as it is for a new sale. It prints the
 settlement receipt itself when its profile prints, and puts the summary away
-after 15 seconds — or `receiptTimeout` seconds, 1 to 60, when given (not app
-to app);
+after 15 seconds — or `receiptTimeout` seconds, 1 to 60, when given;
 `closeReceipt()` puts it away sooner. `status` on
 `EcrSettlementNotSettled` is `MISMATCH`, `SESSION_EXPIRED` or `FAILED`, or empty
 for a refusal before it started. Safe to repeat: a second settlement after a

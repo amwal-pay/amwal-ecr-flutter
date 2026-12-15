@@ -144,12 +144,10 @@ class TransactionFormState {
   /// it cannot be sent.
   ///
   /// [allowCustomFields] is false for an app-to-app terminal: the editor is
-  /// hidden there and nothing it held is sent. [allowReceiptTimeout] likewise:
-  /// app to app does not carry the result-screen time.
+  /// hidden there and nothing it held is sent.
   (TransactionFormState, TransactionRequest?) validated(
     String terminalSerial, {
     bool allowCustomFields = true,
-    bool allowReceiptTimeout = true,
   }) {
     final EcrAmount amount = AmountLimits.amountOf(amountDigits);
 
@@ -184,9 +182,8 @@ class TransactionFormState {
     final String? customFieldsError =
         sendsCustomFields ? _customFieldsError(filledCustomFields) : null;
 
-    final bool sendsReceiptTimeout = showReceiptTimeout && allowReceiptTimeout;
     final String? receiptTimeoutError =
-        sendsReceiptTimeout ? receiptTimeoutErrorOf(receiptTimeout) : null;
+        showReceiptTimeout ? receiptTimeoutErrorOf(receiptTimeout) : null;
 
     final String? terminalError =
         showOriginalTerminal && originalTerminalId.trim().isEmpty
@@ -229,7 +226,7 @@ class TransactionFormState {
             EcrCustomField(label: field.label.trim(), value: field.value),
         ],
         receiptTimeout:
-            sendsReceiptTimeout ? receiptTimeoutSeconds(receiptTimeout) : null,
+            showReceiptTimeout ? receiptTimeoutSeconds(receiptTimeout) : null,
       ),
     );
   }

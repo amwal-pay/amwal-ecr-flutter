@@ -230,10 +230,9 @@ internal class PaymentAppTerminalPort(
     override suspend fun probeReachability(): EcrReachability =
         terminal.probeReachability()
 
-    // Custom fields and the result-screen time are not forwarded: app to app
-    // does not carry them, and the payment app ignores `customField` and
-    // `receiptTimeout` on a request that arrived that way (it answers only when
-    // its result screen closes, so it keeps its own 15 seconds there).
+    // Custom fields are not forwarded: app to app does not carry them, and the
+    // payment app ignores `customField` on a request that arrived that way.
+    // The result-screen time is: the payment app honours it on every link.
     override suspend fun sale(
         amount: BigDecimal,
         merchantReference: String,
@@ -242,6 +241,7 @@ internal class PaymentAppTerminalPort(
     ): EcrResult = terminal.sale(
         amount = amount,
         merchantReference = merchantReference,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun void(
@@ -253,6 +253,7 @@ internal class PaymentAppTerminalPort(
         receiptNumber = receiptNumber,
         originalTerminalId = originalTerminalId,
         merchantReference = merchantReference,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun refund(
@@ -268,6 +269,7 @@ internal class PaymentAppTerminalPort(
         transactionDate = transactionDate,
         originalTerminalId = originalTerminalId,
         merchantReference = merchantReference,
+        receiptTimeout = receiptTimeout,
     )
 
     override suspend fun inquire(
@@ -313,7 +315,7 @@ internal class PaymentAppTerminalPort(
     ): EcrReceiptClosed = terminal.closeReceipt(merchantReference = merchantReference)
 
     override suspend fun settlement(merchantReference: String, receiptTimeout: Int?): EcrSettlement =
-        terminal.settlement(merchantReference = merchantReference)
+        terminal.settlement(merchantReference = merchantReference, receiptTimeout = receiptTimeout)
 }
 
 internal class UnsupportedEcrTerminalPort(

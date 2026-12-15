@@ -183,7 +183,7 @@ implied:
 | Operation | `appToApp` | Notes |
 |---|---|---|
 | `isReachable` / `probeReachability` | ✔ | Resolves the payment app. Launches nothing |
-| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers. A sale's `customFields` are not forwarded — the payment app ignores them over app to app. `receiptTimeout` is not forwarded either: the payment app keeps its own 15 seconds |
+| `sale` / `voidTransaction` / `refund` | ✔ | The payment app comes to the front and answers. A sale's `customFields` are not forwarded — the payment app ignores them over app to app. `receiptTimeout` is forwarded: the answer comes back when the result closes, after that many seconds at most |
 | `inquire` / `inquireByReference` | ✔ | Never refused locally: the only way out of an unknown outcome |
 | `receipt` | ✔ | Same record as Wi‑Fi; costs another handover the operator watches |
 | `printReceipt` | ✔ | Intent `com.amwalpay.pos.ecr.PRINT` with a required image (width **384 px**, size **≤ 15 MB**). Returns `EcrPrintOutcome` (`status` + `message` separate). Not on Wi‑Fi / USB / Web Service |

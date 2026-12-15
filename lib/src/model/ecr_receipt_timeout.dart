@@ -4,9 +4,7 @@ import 'ecr_transaction_type.dart';
 /// puts it away and goes back to its idle screen.
 ///
 /// Passed as `receiptTimeout` (whole seconds) to `sale`, `voidTransaction`,
-/// `refund`, `run` and `settlement`, over Wi‑Fi, the USB cable and Web
-/// Service. Not over app to app: there it is checked and then not sent, and
-/// the payment app keeps its own 15 seconds. One value for
+/// `refund`, `run` and `settlement`, over every transport. One value for
 /// whichever screen the operation ends on: approved, declined, or the
 /// settlement summary. Null keeps the terminal's own default,
 /// [defaultSeconds].

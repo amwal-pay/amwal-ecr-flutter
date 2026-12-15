@@ -247,11 +247,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
   /// Asks the cashier before settling: the terminal starts as soon as it is
   /// asked and does not ask again.
   Future<void> _confirmSettlement() async {
-    // The summary stays up as long as a receipt would: the same field. App to
-    // app does not carry it, so the field is hidden and not used there.
-    final String? timeoutError = _appToApp
-        ? null
-        : TransactionFormState.receiptTimeoutErrorOf(_receiptTimeout.text);
+    // The summary stays up as long as a receipt would: the same field.
+    final String? timeoutError =
+        TransactionFormState.receiptTimeoutErrorOf(_receiptTimeout.text);
     if (timeoutError != null) {
       setState(() => _form = _form.copyWith(
             errors: FormErrors(receiptTimeout: timeoutError),
@@ -283,15 +281,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
     );
     if (confirmed == true) {
       await _controller.startSettlement(
-        receiptTimeout: _appToApp
-            ? null
-            : TransactionFormState.receiptTimeoutSeconds(_receiptTimeout.text),
+        receiptTimeout:
+            TransactionFormState.receiptTimeoutSeconds(_receiptTimeout.text),
       );
     }
   }
-
-  /// App to app carries no result-screen time: the payment app keeps its 15 s.
-  bool get _appToApp => _controller.selectedConfig?.usesPaymentApp == true;
 
   void _dismissResult() {
     Navigator.of(context).pop();
@@ -334,7 +328,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     );
 
     final (TransactionFormState validated, TransactionRequest? request) =
-        _form.validated(serial, allowReceiptTimeout: !_appToApp);
+        _form.validated(serial);
     setState(() => _form = validated);
     if (request != null) _controller.startTransaction(request);
   }
@@ -409,7 +403,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
               const SizedBox(height: 16),
             ],
 
-            if (_form.showReceiptTimeout && !_appToApp) ...<Widget>[
+            if (_form.showReceiptTimeout) ...<Widget>[
               TextField(
                 key: const Key('receiptTimeout'),
                 enabled: !busy,
