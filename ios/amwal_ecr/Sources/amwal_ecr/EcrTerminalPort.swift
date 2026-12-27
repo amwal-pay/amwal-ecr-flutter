@@ -13,11 +13,13 @@ protocol EcrTerminalPort: AnyObject {
 
     func probeReachability() -> EcrReachability
 
-    /// `customFields` are printed on the sale's receipt, in order.
+    /// `customFields` are shown in order, where `printAt` says (nil: the
+    /// terminal's default, the card screen).
     func sale(
         amount: Decimal,
         merchantReference: String,
         customFields: [EcrCustomField],
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?
     ) throws -> EcrResult
 

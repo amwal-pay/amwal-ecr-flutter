@@ -464,6 +464,32 @@ void main() {
         EcrCustomField(label: 'Table', value: '12'),
         EcrCustomField(label: 'Waiter', value: 'Ali'),
       ]);
+      // Left on "Default (card screen)": no printAt.
+      expect(platform.lastSalePrintAt, isNull);
+    });
+
+    testWidgets('one "shown on" choice goes with every field',
+        (WidgetTester tester) async {
+      platform.result = _approved;
+
+      await pumpTill(tester);
+      await scrollTo(tester, const Key('addCustomField'));
+      await tester.tap(find.byKey(const Key('addCustomField')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('customFieldLabel0')), 'Table');
+      await tester.enterText(find.byKey(const Key('customFieldValue0')), '12');
+      await keyAmount(tester, '1234');
+      await scrollTo(tester, const Key('customFieldsPrintAt'));
+      await tester.tap(find.byKey(const Key('customFieldsPrintAt')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Both').last);
+      await tester.pumpAndSettle();
+      await tapStart(tester);
+
+      expect(platform.lastSaleCustomFields, const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '12'),
+      ]);
+      expect(platform.lastSalePrintAt, EcrPrintAt.both);
     });
 
     testWidgets('a custom field that breaks a rule is not sent',
@@ -1066,6 +1092,7 @@ final class FakeEcrPlatform extends AmwalEcrPlatform {
   /// The merchant reference the last sale was sent with.
   String? lastSaleMerchantReference;
   List<EcrCustomField>? lastSaleCustomFields;
+  EcrPrintAt? lastSalePrintAt;
 
   /// The merchant reference on the last inquiry-by-reference call.
   String? lastInquiryMerchantReference;
@@ -1097,6 +1124,7 @@ final class FakeEcrPlatform extends AmwalEcrPlatform {
     lastAmount = request.amount;
     lastSaleMerchantReference = request.merchantReference;
     lastSaleCustomFields = request.customFields;
+    lastSalePrintAt = request.printAt;
     if (holdSale) {
       heldSale = Completer<EcrResult>();
       return heldSale!.future;

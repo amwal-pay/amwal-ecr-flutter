@@ -2,6 +2,7 @@ package com.amwalpay.ecr.flutter
 
 import com.amwalpay.ecr.EcrCustomField
 import com.amwalpay.ecr.EcrInquiry
+import com.amwalpay.ecr.EcrPrintAt
 import com.amwalpay.ecr.EcrReachability
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -23,13 +24,15 @@ internal interface EcrTerminalPort {
     suspend fun probeReachability(): EcrReachability
 
     /**
-     * [customFields] are printed on the sale's receipt, in order. An app-to-app
-     * port drops them: the payment app ignores `customField`.
+     * [customFields] are shown in order, where [printAt] says (null: the
+     * terminal's default, the card screen). An app-to-app port drops both: the
+     * payment app ignores `customField`.
      */
     suspend fun sale(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField> = emptyList(),
+        printAt: EcrPrintAt? = null,
         receiptTimeout: Int? = null,
     ): EcrResult
 

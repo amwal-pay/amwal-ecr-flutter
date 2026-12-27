@@ -40,6 +40,10 @@ enum EcrArgs {
     /// order survives the channel (`NSDictionary` would lose it). Empty when
     /// there are none.
     static let customFields = "customFields"
+    /// Where the terminal shows a sale's custom fields, one setting for all of
+    /// them: `EcrPrintAt` raw value, an int 1 (card screen), 2 (receipt) or 3
+    /// (both), or absent / null for the terminal's default. Sale only.
+    static let printAt = "printAt"
     /// Seconds the terminal keeps the result screen up, 1 to 60, or absent /
     /// null for its default. Sale, void, refund and settlement. Dart has
     /// already checked the range; the SDK checks it again.

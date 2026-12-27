@@ -23,6 +23,7 @@ class TransactionFormState {
     this.originalReference = '',
     this.merchantReference = '',
     this.customFields = const <EcrCustomField>[],
+    this.printAt,
     this.receiptTimeout = '',
     this.errors = const FormErrors(),
   }) : originalDate = originalDate ?? DateTime.now();
@@ -56,6 +57,10 @@ class TransactionFormState {
   /// blank rows included. [validated] drops the blank rows and checks the rest.
   final List<EcrCustomField> customFields;
 
+  /// Where the terminal shows the custom fields — one setting for all of
+  /// them. Null is "Default (card screen)": no `printAt` is sent.
+  final EcrPrintAt? printAt;
+
   /// Seconds the terminal keeps the result screen up, as typed. Blank keeps
   /// the terminal's default ([EcrReceiptTimeout.defaultSeconds]).
   final String receiptTimeout;
@@ -71,7 +76,7 @@ class TransactionFormState {
   /// Optional till reference for a new sale.
   bool get showMerchantReference => type == EcrTransactionType.sale;
 
-  /// Custom receipt fields are a sale's only. The screen also hides them for
+  /// Custom fields are a sale's only. The screen also hides them for
   /// an app-to-app terminal, which ignores them.
   bool get showCustomFields => type == EcrTransactionType.sale;
 
@@ -111,6 +116,9 @@ class TransactionFormState {
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
+  /// [copyWith]'s "leave printAt as it is", so null can still be chosen.
+  static const Object _keepPrintAt = Object();
+
   TransactionFormState copyWith({
     EcrTransactionType? type,
     String? amountDigits,
@@ -122,6 +130,7 @@ class TransactionFormState {
     String? originalReference,
     String? merchantReference,
     List<EcrCustomField>? customFields,
+    Object? printAt = _keepPrintAt,
     String? receiptTimeout,
     FormErrors? errors,
   }) =>
@@ -136,6 +145,9 @@ class TransactionFormState {
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
         customFields: customFields ?? this.customFields,
+        printAt: identical(printAt, _keepPrintAt)
+            ? this.printAt
+            : printAt as EcrPrintAt?,
         receiptTimeout: receiptTimeout ?? this.receiptTimeout,
         errors: errors ?? this.errors,
       );
@@ -225,6 +237,8 @@ class TransactionFormState {
           for (final EcrCustomField field in filledCustomFields)
             EcrCustomField(label: field.label.trim(), value: field.value),
         ],
+        // Inside customField on the wire, so only with fields to place.
+        printAt: filledCustomFields.isEmpty ? null : printAt,
         receiptTimeout:
             showReceiptTimeout ? receiptTimeoutSeconds(receiptTimeout) : null,
       ),
@@ -265,7 +279,6 @@ class TransactionFormState {
       return 'At most ${EcrCustomField.maxFields} custom fields';
     }
     final RegExp forbidden = RegExp(r'[&=\x00-\x1F\x7F]');
-    final Set<String> labels = <String>{};
     for (int i = 0; i < fields.length; i++) {
       final String row = 'Custom field ${i + 1}';
       final String label = fields[i].label.trim();
@@ -282,7 +295,6 @@ class TransactionFormState {
       if (forbidden.hasMatch(label) || forbidden.hasMatch(value)) {
         return "$row: no '&', '=' or line breaks";
       }
-      if (!labels.add(label)) return '$row: "$label" is already used';
     }
     return null;
   }

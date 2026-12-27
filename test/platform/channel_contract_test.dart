@@ -71,6 +71,7 @@ void main() {
       expect(EcrArgs.originalMerchantReference, 'originalMerchantReference');
       expect(EcrArgs.receiptImage, 'receiptImage');
       expect(EcrArgs.customFields, 'customFields');
+      expect(EcrArgs.printAt, 'printAt');
       expect(EcrArgs.receiptTimeout, 'receiptTimeout');
       expect(EcrCustomFieldKeys.label, 'label');
       expect(EcrCustomFieldKeys.value, 'value');
@@ -95,6 +96,7 @@ void main() {
         'originalMerchantReference',
         'receiptImage',
         'customFields',
+        'printAt',
         'receiptTimeout',
       ]);
     });

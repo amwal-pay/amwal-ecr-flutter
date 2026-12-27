@@ -86,6 +86,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
               amount: request.amount!,
               merchantReference: request.merchantReference,
               customFields: request.customFields,
+            printAt: request.printAt,
               receiptTimeout: request.receiptTimeout,
             );
           }
@@ -94,6 +95,7 @@ base class DartIoAmwalEcrPlatform extends AmwalEcrPlatform {
             amount: request.amount,
             merchantReference: request.merchantReference,
             customFields: request.customFields,
+            printAt: request.printAt,
             receiptTimeout: request.receiptTimeout,
           );
         },

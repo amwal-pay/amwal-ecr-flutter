@@ -5,6 +5,50 @@ with the addition described in [the release policy](RELEASING.md): any
 change to the platform-channel contract is breaking, and any change to what an
 outcome _means_ is breaking, however small the diff.
 
+## Unreleased
+
+Where a sale's custom fields appear, as one setting for all of them, inside a
+new `customField` format. Replaces the 0.6.0 format, which never reached a
+merchant; there is no compatibility with it. Needs the Android `ecr-sdk` and
+iOS `AmwalECR` releases whose `sale` takes `printAt` (the pins in
+`android/gradle.properties` and `ios/ecr_sdk.properties` move with them).
+
+### Added
+
+- **`EcrPrintAt`**: `cardScreen` (`1`, under the amount on the terminal's
+  card-reading screen, not printed), `receipt` (`2`, printed on the receipt
+  only) and `both` (`3`). `wire` is the integer sent; `EcrPrintAt.fromWire`
+  reads one back.
+- **`printAt`**, an optional named `EcrPrintAt?` on `EcrTerminal.sale`,
+  `startSale`, `run` and `startRun` (sale only; any other type throws
+  `EcrArgumentError`), and on the Windows Dart builders. One setting for every
+  field of the sale. Null (the default) sends no `printAt`, and the terminal
+  shows the fields on the card screen only. Existing calls compile unchanged —
+  but note fields sent without it now land on the card screen, not the
+  receipt. `EcrCustomField` itself is still just `label` and `value`.
+
+### Changed (breaking)
+
+- **Wire:** `customField` is still one top-level, signed JSON string, but it
+  now holds an **object**: `printAt` first, only when set, then `fields`, an
+  array in the caller's order whose entries are exactly `label` and `value`:
+  `"customField": "{\"printAt\":3,\"fields\":[{\"label\":\"Table\",\"value\":\"12\"},{\"label\":\"Branch\",\"value\":\"Muscat\"}]}"`.
+  Same on Wi‑Fi, USB cable and Web Service. No fields leaves the key out, even
+  with a `printAt`. A terminal answers `30` for the old `{"Label":"Value"}`
+  form, an unknown key at either level (a per-entry `printAt` included), more
+  than 10 entries, an entry that is not an object, a bad label or value, or a
+  `printAt` that is not the integer 1, 2 or 3.
+- **Labels may repeat.** The "labels must be unique" check is gone; every other
+  rule (≤ 10 fields, label 1–50 after trimming, value 0–250, no `&`, `=` or
+  control character) still throws `EcrArgumentError` before anything is sent.
+- **Platform channel:** new top-level `sale` argument `printAt`
+  (`EcrArgs.printAt`, an `int` 1–3 or null); `customFields` entries are
+  unchanged. The Android and iOS hosts refuse any other value as an invalid
+  argument and pass it to the native SDK's `sale(…, customFields, printAt, …)`.
+  Per the release policy the Dart side and the host must come from the same
+  release.
+- Still a sale's only, and still not forwarded over app to app.
+
 ## 0.6.0
 
 Custom receipt fields on a sale, and the time a result stays on screen. Needs

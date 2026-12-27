@@ -226,6 +226,7 @@ void main() {
     EcrMessage build(
       EcrTransactionType type, {
       List<EcrCustomField> customFields = fields,
+      EcrPrintAt? printAt = EcrPrintAt.cardScreen,
       EcrConfig? config,
     }) =>
         EcrMessage.build(
@@ -237,11 +238,12 @@ void main() {
           originalDate: type.requiresOriginalDate ? '20260809' : '',
           merchantReference: 'ORD-1001',
           customFields: customFields,
+          printAt: printAt,
         );
 
-    test('a sale carries it as a compact JSON object string, in order', () {
+    test('a sale carries it as a compact JSON object string, printAt first', () {
       final EcrMessage message = build(EcrTransactionType.sale);
-      expect(message.json['customField'], '{"Table":"12","Waiter":"Ali"}');
+      expect(message.json['customField'], '{"printAt":1,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}');
     });
 
     test('order is the caller\'s, not alphabetical', () {
@@ -250,18 +252,50 @@ void main() {
         customFields: const <EcrCustomField>[
           EcrCustomField(label: 'Zeta', value: '1'),
           EcrCustomField(label: 'Alpha', value: '2'),
+          EcrCustomField(label: 'Zeta', value: '3'),
         ],
+        printAt: null,
       );
-      expect(message.json['customField'], '{"Zeta":"1","Alpha":"2"}');
+      // Labels may repeat; with no printAt the key is left out of the object.
+      expect(
+        message.json['customField'],
+        '{"fields":[{"label":"Zeta","value":"1"},{"label":"Alpha","value":"2"},'
+        '{"label":"Zeta","value":"3"}]}',
+      );
     });
 
-    test('is left out when there are none — never "" or "{}"', () {
+    test('is left out when there are none — even with a printAt', () {
       final EcrMessage message = build(
         EcrTransactionType.sale,
         customFields: const <EcrCustomField>[],
+        printAt: EcrPrintAt.both,
       );
       expect(message.json.containsKey('customField'), isFalse);
       expect(encodeCustomFields(const <EcrCustomField>[]), isNull);
+      expect(
+        encodeCustomFields(const <EcrCustomField>[], printAt: EcrPrintAt.both),
+        isNull,
+      );
+    });
+
+    test('printAt is each wire value, once for all the fields', () {
+      for (final EcrPrintAt printAt in EcrPrintAt.values) {
+        expect(
+          encodeCustomFields(
+            const <EcrCustomField>[
+              EcrCustomField(label: 'A', value: '1'),
+              EcrCustomField(label: 'B', value: '2'),
+            ],
+            printAt: printAt,
+          ),
+          '{"printAt":${printAt.wire},"fields":[{"label":"A","value":"1"},'
+          '{"label":"B","value":"2"}]}',
+        );
+      }
+      expect(
+        EcrPrintAt.values.map((EcrPrintAt p) => p.wire),
+        <int>[1, 2, 3],
+      );
     });
 
     test('only a sale carries it', () {
@@ -286,13 +320,25 @@ void main() {
       ]);
       expect(
         text,
-        r'{"Say \"hi\"":"C:\\path","طاولة":"١٢ 😀","Empty":""}',
+        r'{"fields":[{"label":"Say \"hi\"","value":"C:\\path"},'
+        r'{"label":"طاولة","value":"١٢ 😀"},'
+        r'{"label":"Empty","value":""}]}',
       );
-      // And it reads back as the same object, in the same order.
+      // And it reads back as the same entries, in the same order, each with
+      // exactly label and value.
       final Map<String, Object?> decoded =
           jsonDecode(text!) as Map<String, Object?>;
-      expect(decoded.keys.toList(), <String>['Say "hi"', 'طاولة', 'Empty']);
-      expect(decoded['Say "hi"'], r'C:\path');
+      expect(decoded.keys.toList(), <String>['fields']);
+      final List<Object?> entries = decoded['fields']! as List<Object?>;
+      expect(
+        entries.map((Object? e) => (e! as Map<String, Object?>).keys.toList()),
+        everyElement(<String>['label', 'value']),
+      );
+      expect(
+        entries.map((Object? e) => (e! as Map<String, Object?>)['label']),
+        <String>['Say "hi"', 'طاولة', 'Empty'],
+      );
+      expect((entries.first! as Map<String, Object?>)['value'], r'C:\path');
     });
 
     test('is signed: the signature covers it and changing it breaks it', () {
@@ -302,20 +348,20 @@ void main() {
       expect(message.json[SecureHash.field], isNotNull);
       expect(
         SecureHash.compose(message.json),
-        contains('customField={"Table":"12","Waiter":"Ali"}'),
+        contains('customField={"printAt":1,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}'),
       );
       expect(SecureHash.verify(message.json, key), isTrue);
 
       final Map<String, Object?> tampered =
           Map<String, Object?>.of(message.json)
-            ..['customField'] = '{"Table":"13","Waiter":"Ali"}';
+            ..['customField'] = '{"printAt":1,"fields":[{"label":"Table","value":"13"},{"label":"Waiter","value":"Ali"}]}';
       expect(SecureHash.verify(tampered, key), isFalse);
     });
 
     test('an unsigned sale still carries it', () {
       final EcrMessage message =
           build(EcrTransactionType.sale, config: EcrConfig());
-      expect(message.json['customField'], '{"Table":"12","Waiter":"Ali"}');
+      expect(message.json['customField'], '{"printAt":1,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}');
       expect(message.json.containsKey(SecureHash.field), isFalse);
     });
   });

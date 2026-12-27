@@ -194,9 +194,14 @@ final class EcrTerminal {
   /// Worth passing. It is the only handle a till holds if the answer never
   /// arrives — see the note on this class.
   ///
-  /// [customFields] are labelled fields the terminal prints on the receipt,
-  /// just above the MERCHANT COPY / CUSTOMER COPY label, in this order — at most [EcrCustomField.maxFields]; see [EcrCustomField] for
-  /// the rules. Sent as the request's `customField` over Wi‑Fi, USB cable and
+  /// [customFields] are labelled fields the terminal shows, in this order —
+  /// at most [EcrCustomField.maxFields]; see [EcrCustomField] for the rules.
+  /// [printAt] is where all of them appear: under the amount on the
+  /// card-reading screen ([EcrPrintAt.cardScreen], also what null gets), on
+  /// the receipt, or both. It travels inside `customField`, so with no fields
+  /// it is not sent at all.
+  ///
+  /// Sent as the request's `customField` over Wi‑Fi, USB cable and
   /// Web Service; ignored over app to app. Throws [EcrArgumentError] when one
   /// breaks a rule, before anything is sent.
   ///
@@ -210,6 +215,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) =>
       startSale(
@@ -217,6 +223,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        printAt: printAt,
         receiptTimeout: receiptTimeout,
       ).result;
 
@@ -226,6 +233,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) =>
       startRun(
@@ -234,6 +242,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        printAt: printAt,
         receiptTimeout: receiptTimeout,
       );
 
@@ -347,8 +356,8 @@ final class EcrTerminal {
   /// through [inquire] and [receipt].
   ///
   /// Throws [EcrArgumentError] when the operation's own requirements are not
-  /// met. Nothing is sent in that case. [customFields] are a sale's only; any
-  /// other type refuses them. [receiptTimeout] is as on [sale].
+  /// met. Nothing is sent in that case. [customFields] and [printAt] are a
+  /// sale's only; any other type refuses them. [receiptTimeout] is as on [sale].
   Future<EcrResult> run(
     EcrTransactionType type, {
     EcrAmount? amount,
@@ -358,6 +367,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) =>
       startRun(
@@ -369,6 +379,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         operationId: operationId,
         customFields: customFields,
+        printAt: printAt,
         receiptTimeout: receiptTimeout,
       ).result;
 
@@ -382,6 +393,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String? operationId,
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) {
     if (!type.movesMoney) {
@@ -416,6 +428,12 @@ final class EcrTerminal {
         '${type.displayName.toLowerCase()}',
       );
     }
+    if (type != EcrTransactionType.sale && printAt != null) {
+      throw EcrArgumentError(
+        'printAt: only a sale carries custom fields, not a '
+        '${type.displayName.toLowerCase()}',
+      );
+    }
     final List<EcrCustomField> fields = _checkCustomFields(customFields);
     _checkReceiptTimeout(receiptTimeout);
 
@@ -428,6 +446,7 @@ final class EcrTerminal {
       originalTerminalId: originalTerminalId,
       merchantReference: merchantReference,
       customFields: fields,
+      printAt: printAt,
       receiptTimeout: receiptTimeout,
     );
 
@@ -879,6 +898,7 @@ final class EcrTerminal {
     String merchantReference = '',
     String originalMerchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) =>
       EcrRequest(
@@ -894,6 +914,7 @@ final class EcrTerminal {
         merchantReference: merchantReference,
         originalMerchantReference: originalMerchantReference,
         customFields: customFields,
+        printAt: printAt,
         receiptTimeout: receiptTimeout,
       );
 
@@ -1015,7 +1036,6 @@ final class EcrTerminal {
         'was ${fields.length}',
       );
     }
-    final Set<String> labels = <String>{};
     final List<EcrCustomField> checked = <EcrCustomField>[];
     for (int i = 0; i < fields.length; i++) {
       final String label = fields[i].label.trim();
@@ -1045,12 +1065,6 @@ final class EcrTerminal {
         throw EcrArgumentError(
           "customFields[$i].value: must not contain '&', '=' or a control "
           'character',
-        );
-      }
-      if (!labels.add(label)) {
-        throw EcrArgumentError(
-          'customFields[$i].label: "$label" is already used by an earlier '
-          'field; labels must be unique',
         );
       }
       checked.add(EcrCustomField(label: label, value: value));

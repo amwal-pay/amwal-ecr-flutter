@@ -45,6 +45,7 @@ final class EcrCallHandlerTests: XCTestCase {
         var lastMerchantReference: String?
         var lastOriginalReference: String?
         var lastCustomFields: [EcrCustomField]?
+        var lastPrintAt: EcrPrintAt??
         var lastReceiptTimeout: Int??
 
         /// Held open so a test can cancel while the terminal has the request.
@@ -75,8 +76,10 @@ final class EcrCallHandlerTests: XCTestCase {
             amount: Decimal,
             merchantReference: String,
             customFields: [EcrCustomField],
+            printAt: EcrPrintAt?,
             receiptTimeout: Int?
         ) throws -> EcrResult {
+            lastPrintAt = .some(printAt)
             lastAmount = amount
             lastMerchantReference = merchantReference
             lastCustomFields = customFields
@@ -354,6 +357,37 @@ final class EcrCallHandlerTests: XCTestCase {
         wait(for: [reply.answered], timeout: 2)
 
         XCTAssertEqual([], terminal.lastCustomFields)
+    }
+
+    func testASalesPrintAtReachesTheTerminalAndAbsentIsNil() {
+        let cases: [(Any?, EcrPrintAt?)] = [
+            (1, .cardScreen), (2, .receipt), (3, .both), (nil, nil),
+        ]
+        for (sent, expected) in cases {
+            let terminal = FakeTerminal()
+            let reply = RecordingReply()
+            var arguments = args()
+            if let sent = sent { arguments[EcrArgs.printAt] = sent }
+
+            handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+            wait(for: [reply.answered], timeout: 2)
+
+            XCTAssertEqual(.some(expected), terminal.lastPrintAt, "\(String(describing: sent))")
+        }
+    }
+
+    func testAMalformedPrintAtIsRefusedBeforeAnythingIsSent() {
+        for value: Any in [0, 4, "1", 1.5] {
+            let terminal = FakeTerminal()
+            let reply = RecordingReply()
+            var arguments = args()
+            arguments[EcrArgs.printAt] = value
+
+            handler(for: terminal).handle(method: EcrMethods.sale, arguments: arguments, reply: reply)
+
+            XCTAssertTrue(terminal.calls.isEmpty, "\(value)")
+            XCTAssertEqual(EcrErrorCodes.invalidArgument, reply.errors.first?.0, "\(value)")
+        }
     }
 
     func testMalformedCustomFieldsAreRefusedBeforeAnythingIsSent() {

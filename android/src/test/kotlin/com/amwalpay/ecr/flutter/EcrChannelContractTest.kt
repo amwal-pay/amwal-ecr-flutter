@@ -50,6 +50,7 @@ class EcrChannelContractTest {
         assertEquals("customFields", EcrArgs.CUSTOM_FIELDS)
         assertEquals("label", EcrCustomFieldKeys.LABEL)
         assertEquals("value", EcrCustomFieldKeys.VALUE)
+        assertEquals("printAt", EcrArgs.PRINT_AT)
         assertEquals("status", EcrPrintKeys.STATUS)
         assertEquals("message", EcrPrintKeys.MESSAGE)
         assertEquals("ok", EcrPrintKeys.OK)

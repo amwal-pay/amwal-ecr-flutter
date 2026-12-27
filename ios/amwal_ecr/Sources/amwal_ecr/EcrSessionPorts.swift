@@ -67,12 +67,14 @@ final class SdkOpenedSessionPort: EcrTerminalPort {
         amount: Decimal,
         merchantReference: String,
         customFields: [EcrCustomField],
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?
     ) throws -> EcrResult {
         try session.sale(
             amount: amount,
             merchantReference: merchantReference,
             customFields: customFields,
+            printAt: printAt,
             receiptTimeout: receiptTimeout
         )
     }
@@ -191,6 +193,7 @@ final class UnsupportedEcrTerminalPort: EcrTerminalPort {
         amount: Decimal,
         merchantReference: String,
         customFields: [EcrCustomField],
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?
     ) throws -> EcrResult { try unsupported() }
 
@@ -278,6 +281,7 @@ final class InvalidPlanTerminalPort: EcrTerminalPort {
         amount: Decimal,
         merchantReference: String,
         customFields: [EcrCustomField],
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?
     ) throws -> EcrResult {
         configFailed(merchantReference)

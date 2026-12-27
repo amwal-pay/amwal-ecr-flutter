@@ -7,6 +7,7 @@ import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrLink
 import com.amwalpay.ecr.EcrLogger
 import com.amwalpay.ecr.EcrOpenedSession
+import com.amwalpay.ecr.EcrPrintAt
 import com.amwalpay.ecr.EcrReachability
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -127,11 +128,13 @@ internal class SdkOpenedSessionPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?,
     ): EcrResult = session.sale(
         amount = amount,
         merchantReference = merchantReference,
         customFields = customFields,
+        printAt = printAt,
         receiptTimeout = receiptTimeout,
     )
 
@@ -237,6 +240,7 @@ internal class PaymentAppTerminalPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?,
     ): EcrResult = terminal.sale(
         amount = amount,
@@ -340,6 +344,7 @@ internal class UnsupportedEcrTerminalPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?,
     ): EcrResult =
         unsupported()
@@ -428,6 +433,7 @@ internal class InvalidPlanTerminalPort(
         amount: BigDecimal,
         merchantReference: String,
         customFields: List<EcrCustomField>,
+        printAt: EcrPrintAt?,
         receiptTimeout: Int?,
     ): EcrResult =
         configFailed(merchantReference)

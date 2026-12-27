@@ -27,6 +27,7 @@ final class EcrRequest {
     this.originalMerchantReference = '',
     this.receiptImage,
     this.customFields = const <EcrCustomField>[],
+    this.printAt,
     this.receiptTimeout,
   });
 
@@ -75,9 +76,14 @@ final class EcrRequest {
   /// PNG/JPEG bytes for [EcrMethods.printReceipt]. Null on every other call.
   final Uint8List? receiptImage;
 
-  /// Labelled lines for a sale's receipt, already checked and with their
-  /// labels trimmed. Empty on every other call.
+  /// A sale's labelled fields, already checked and with their labels
+  /// trimmed. Empty on every other call.
   final List<EcrCustomField> customFields;
+
+  /// Where the terminal shows [customFields], one setting for all of them.
+  /// Null for the terminal's default (card screen), and on every call but a
+  /// sale.
+  final EcrPrintAt? printAt;
 
   /// Seconds the terminal keeps the result screen up, already checked to be
   /// 1 to 60. Null keeps the terminal's default, and on every call that has no
@@ -124,6 +130,7 @@ final class EcrRequest {
               EcrCustomFieldKeys.value: field.value,
             },
         ],
+        EcrArgs.printAt: printAt?.wire,
         EcrArgs.receiptTimeout: receiptTimeout,
       };
 

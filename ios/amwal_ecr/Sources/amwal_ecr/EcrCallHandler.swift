@@ -156,12 +156,14 @@ final class EcrCallHandler {
     private func sale(_ call: Call, _ reply: OneShotReply) throws {
         let amount = try call.requiredAmount()
         let customFields = try call.customFields()
+        let printAt = try call.printAt()
         let receiptTimeout = try call.receiptTimeout()
         try run(call, reply, EcrMapping.result) {
             try $0.sale(
                 amount: amount,
                 merchantReference: call.merchantReference,
                 customFields: customFields,
+                printAt: printAt,
                 receiptTimeout: receiptTimeout
             )
         }
@@ -403,7 +405,7 @@ final class EcrCallHandler {
 
         /// A sale's custom fields, in the order Dart sent them. Absent or empty
         /// is none. Dart has already checked the rules (count, lengths,
-        /// characters, unique labels); the SDK's `sale` checks them again,
+        /// characters); the SDK's `sale` checks them again,
         /// exactly as it does the merchant reference.
         func customFields() throws -> [EcrCustomField] {
             guard let value = raw[EcrArgs.customFields], !(value is NSNull) else {
@@ -429,6 +431,23 @@ final class EcrCallHandler {
         /// Seconds the terminal keeps the result screen up, or nil for its
         /// default. Dart sends an `int`; anything else is a broken call,
         /// refused here rather than sent.
+        /// Where the terminal shows a sale's custom fields: nil for its default
+        /// (card screen), otherwise the `EcrPrintAt` for 1, 2 or 3. Anything
+        /// else is a broken call, refused rather than sent.
+        func printAt() throws -> EcrPrintAt? {
+            guard let value = raw[EcrArgs.printAt], !(value is NSNull) else {
+                return nil
+            }
+            guard let number = value as? NSNumber,
+                  CFNumberIsFloatType(number) == false,
+                  let wire = Int(exactly: number.int64Value),
+                  let printAt = EcrPrintAt(rawValue: wire)
+            else {
+                throw EcrInvalidArgument("\"\(EcrArgs.printAt)\" must be 1, 2 or 3")
+            }
+            return printAt
+        }
+
         func receiptTimeout() throws -> Int? {
             guard let value = raw[EcrArgs.receiptTimeout], !(value is NSNull) else {
                 return nil
