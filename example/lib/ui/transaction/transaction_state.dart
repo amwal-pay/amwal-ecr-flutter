@@ -125,6 +125,7 @@ class TransactionRequest {
     this.originalReference = '',
     this.merchantReference = '',
     this.customFields = const <EcrCustomField>[],
+    this.printAt,
     this.receiptTimeout,
   });
 
@@ -151,8 +152,12 @@ class TransactionRequest {
   /// Optional reference for a new sale; blank lets the SDK generate one.
   final String merchantReference;
 
-  /// Labelled lines for a sale's receipt, labels trimmed. Empty otherwise.
+  /// A sale's labelled fields, labels trimmed. Empty otherwise.
   final List<EcrCustomField> customFields;
+
+  /// Where the terminal shows [customFields], one setting for all of them;
+  /// null for its default (card screen), and whenever there are none.
+  final EcrPrintAt? printAt;
 
   /// Seconds the terminal keeps the result screen up; null keeps its default.
   final int? receiptTimeout;
@@ -175,6 +180,7 @@ class TransactionRequest {
         originalReference: originalReference ?? this.originalReference,
         merchantReference: merchantReference ?? this.merchantReference,
         customFields: customFields,
+        printAt: printAt,
         receiptTimeout: receiptTimeout,
       );
 }

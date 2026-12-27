@@ -48,6 +48,10 @@ class _TransactionScreenState extends State<TransactionScreen> {
   final TextEditingController _originalTerminalId = TextEditingController();
   final TextEditingController _originalDate = TextEditingController();
 
+  /// One row per custom field, held for the same reason as the
+  /// controllers above.
+  final List<_CustomFieldRow> _customFieldRows = <_CustomFieldRow>[];
+
   /// Whether a result dialog is on screen, so it is shown once and not again on
   /// every rebuild.
   bool _showingResult = false;
@@ -70,7 +74,45 @@ class _TransactionScreenState extends State<TransactionScreen> {
     _receiptTimeout.dispose();
     _originalTerminalId.dispose();
     _originalDate.dispose();
+    for (final _CustomFieldRow row in _customFieldRows) {
+      row.dispose();
+    }
     super.dispose();
+  }
+
+  /// App to app does not carry custom fields — the payment app ignores them —
+  /// so the editor is hidden and nothing is sent for that terminal.
+  bool get _allowsCustomFields =>
+      _controller.selectedConfig?.usesPaymentApp != true;
+
+  List<EcrCustomField> get _customFieldsFromRows => <EcrCustomField>[
+        for (final _CustomFieldRow row in _customFieldRows)
+          EcrCustomField(label: row.label.text, value: row.value.text),
+      ];
+
+  void _addCustomField() {
+    if (_customFieldRows.length >= EcrCustomField.maxFields) return;
+    setState(() {
+      _customFieldRows.add(_CustomFieldRow());
+      _form = _form.copyWith(customFields: _customFieldsFromRows);
+    });
+  }
+
+  void _removeCustomField(int index) {
+    setState(() {
+      _customFieldRows.removeAt(index).dispose();
+      _form = _form.copyWith(
+        customFields: _customFieldsFromRows,
+        errors: const FormErrors(),
+      );
+    });
+  }
+
+  void _clearCustomFields() {
+    for (final _CustomFieldRow row in _customFieldRows) {
+      row.dispose();
+    }
+    _customFieldRows.clear();
   }
 
   Future<void> _reloadTerminals() async {
@@ -102,6 +144,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
       _originalReference.clear();
       _merchantReference.clear();
       _originalTerminalId.clear();
+      _clearCustomFields();
       _form = TransactionFormState(type: available.first);
     }
     setState(() {});
@@ -292,10 +335,12 @@ class _TransactionScreenState extends State<TransactionScreen> {
     _controller.resultAcknowledged();
     _merchantReference.clear();
     _originalReference.clear();
+    _clearCustomFields();
     setState(() => _form = _form.copyWith(
           amountDigits: '',
           merchantReference: '',
           originalReference: '',
+          customFields: const <EcrCustomField>[],
         ));
   }
 
@@ -325,10 +370,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
       originalReference: _originalReference.text,
       receiptNumber: _receiptNumber.text,
       originalTerminalId: _originalTerminalId.text,
+      customFields: _customFieldsFromRows,
     );
 
     final (TransactionFormState validated, TransactionRequest? request) =
-        _form.validated(serial);
+        _form.validated(serial, allowCustomFields: _allowsCustomFields);
     setState(() => _form = validated);
     if (request != null) _controller.startTransaction(request);
   }
@@ -377,6 +423,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                 _originalReference.clear();
                 _merchantReference.clear();
                 _originalTerminalId.clear();
+                _clearCustomFields();
                 setState(() => _form = TransactionFormState(type: type));
               },
             ),
@@ -443,6 +490,21 @@ class _TransactionScreenState extends State<TransactionScreen> {
               },
             ),
             const SizedBox(height: 16),
+
+            if (_form.showCustomFields && _allowsCustomFields) ...<Widget>[
+              _CustomFieldsEditor(
+                rows: _customFieldRows,
+                enabled: !busy,
+                errorText: _form.errors.customFields,
+                onAdd: _addCustomField,
+                onRemove: _removeCustomField,
+                printAt: _form.printAt,
+                onPrintAtChanged: (EcrPrintAt? printAt) => setState(
+                  () => _form = _form.copyWith(printAt: printAt),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // An inquiry can name its transaction either way. The reference is
             // the one that still works after an answer that never arrived,
@@ -705,6 +767,171 @@ class _TerminalStatusLine extends StatelessWidget {
           SignOnSummary(signOn: signOn),
         ],
       ),
+    );
+  }
+}
+
+/// The two text fields of one custom receipt field.
+class _CustomFieldRow {
+  final TextEditingController label = TextEditingController();
+  final TextEditingController value = TextEditingController();
+
+  void dispose() {
+    label.dispose();
+    value.dispose();
+  }
+}
+
+/// A sale's custom fields: up to [EcrCustomField.maxFields] label / value
+/// rows, shown by the terminal in this order, and one "shown on" setting for
+/// all of them — the card screen (the default), the receipt, or both.
+class _CustomFieldsEditor extends StatelessWidget {
+  const _CustomFieldsEditor({
+    required this.rows,
+    required this.enabled,
+    required this.errorText,
+    required this.onAdd,
+    required this.onRemove,
+    required this.printAt,
+    required this.onPrintAtChanged,
+  });
+
+  final List<_CustomFieldRow> rows;
+  final bool enabled;
+  final String? errorText;
+  final VoidCallback onAdd;
+  final void Function(int index) onRemove;
+
+  /// Where the terminal shows every field; null sends no `printAt`.
+  final EcrPrintAt? printAt;
+  final ValueChanged<EcrPrintAt?> onPrintAtChanged;
+
+  static const List<EcrPrintAt?> _printAtChoices = <EcrPrintAt?>[
+    null,
+    EcrPrintAt.cardScreen,
+    EcrPrintAt.receipt,
+    EcrPrintAt.both,
+  ];
+
+  static String _printAtLabel(EcrPrintAt? printAt) => switch (printAt) {
+        null => 'Default (card screen)',
+        EcrPrintAt.cardScreen => 'Card screen',
+        EcrPrintAt.receipt => 'Receipt',
+        EcrPrintAt.both => 'Both',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final bool canAdd = rows.length < EcrCustomField.maxFields;
+    return Column(
+      key: const Key('customFields'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                'Custom fields (${rows.length}/${EcrCustomField.maxFields})',
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('addCustomField'),
+              onPressed: enabled && canAdd ? onAdd : null,
+              icon: const Icon(Icons.add),
+              label: const Text('Add field'),
+            ),
+          ],
+        ),
+        Text(
+          'Optional. Shown by the terminal in this order, all in one place.',
+          style: theme.textTheme.bodySmall,
+        ),
+        // A setting for the fields there are, so offered once there is one.
+        if (rows.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          DropdownButtonFormField<EcrPrintAt?>(
+            key: const Key('customFieldsPrintAt'),
+            initialValue: printAt,
+            decoration: const InputDecoration(
+              labelText: 'Custom fields shown on',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: <DropdownMenuItem<EcrPrintAt?>>[
+              for (final EcrPrintAt? choice in _printAtChoices)
+                DropdownMenuItem<EcrPrintAt?>(
+                  value: choice,
+                  child: Text(_printAtLabel(choice)),
+                ),
+            ],
+            onChanged: enabled ? onPrintAtChanged : null,
+          ),
+        ],
+        for (int i = 0; i < rows.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    key: Key('customFieldLabel$i'),
+                    enabled: enabled,
+                    controller: rows[i].label,
+                    inputFormatters: <TextInputFormatter>[
+                      LengthLimitingTextInputFormatter(
+                        EcrCustomField.maxLabelLength,
+                      ),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Label',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    key: Key('customFieldValue$i'),
+                    enabled: enabled,
+                    controller: rows[i].value,
+                    inputFormatters: <TextInputFormatter>[
+                      LengthLimitingTextInputFormatter(
+                        EcrCustomField.maxValueLength,
+                      ),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Value',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: Key('removeCustomField$i'),
+                  tooltip: 'Remove field',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: enabled ? () => onRemove(i) : null,
+                ),
+              ],
+            ),
+          ),
+        if (errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              errorText!,
+              key: const Key('customFieldsError'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.error),
+            ),
+          ),
+      ],
     );
   }
 }

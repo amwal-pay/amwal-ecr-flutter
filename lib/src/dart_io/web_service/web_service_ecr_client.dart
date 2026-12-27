@@ -39,6 +39,7 @@ final class WebServiceEcrClient {
     required EcrAmount amount,
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) async {
     final (int, int)? ids = _backendIds();
@@ -56,6 +57,7 @@ final class WebServiceEcrClient {
       amountMinorUnits: amount.toMinorUnits(config.minorUnitDigits).toInt(),
       merchantReference: merchantReference,
       customFields: customFields,
+      printAt: printAt,
       receiptTimeout: receiptTimeout,
     );
 

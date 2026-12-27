@@ -33,6 +33,11 @@ abstract final class EcrWebServiceMessage {
     /// Sale only; ignored for every other type. Left out when empty.
     List<EcrCustomField> customFields = const <EcrCustomField>[],
 
+    /// Sale only: where the terminal shows [customFields]. Sent inside
+    /// `customField`, and only when there are fields; null leaves it to the
+    /// terminal (card screen).
+    EcrPrintAt? printAt,
+
     /// Sale, void, refund and settlement; a JSON number of seconds. Left out
     /// when null.
     int? receiptTimeout,
@@ -104,7 +109,8 @@ abstract final class EcrWebServiceMessage {
         body['amount'] =
             (amountMinorUnits ?? 0).toString().padLeft(12, '0');
         // Before signing, so secureHashValue covers it.
-        final String? customField = encodeCustomFields(customFields);
+        final String? customField =
+            encodeCustomFields(customFields, printAt: printAt);
         if (customField != null) body[customFieldWireKey] = customField;
       case EcrTransactionType.voidTransaction:
         body['stan'] = EcrMessage.paddedStan(stan);

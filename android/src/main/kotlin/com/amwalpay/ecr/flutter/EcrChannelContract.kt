@@ -48,6 +48,13 @@ internal object EcrArgs {
     const val CUSTOM_FIELDS = "customFields"
 
     /**
+     * Where the terminal shows a sale's custom fields, one setting for all of
+     * them: `EcrPrintAt.wire`, an int 1 (card screen), 2 (receipt) or 3 (both),
+     * or absent / null for the terminal's default (card screen). Sale only.
+     */
+    const val PRINT_AT = "printAt"
+
+    /**
      * Seconds the terminal keeps the result screen up, 1 to 60, or absent / null
      * for the terminal's default. Sale, void, refund and settlement. Dart has
      * already checked the range; the SDK checks it again.

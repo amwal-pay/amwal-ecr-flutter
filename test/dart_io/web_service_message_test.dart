@@ -132,6 +132,7 @@ void main() {
         EcrCustomField(label: 'Table', value: '12'),
         EcrCustomField(label: 'Waiter', value: 'Ali'),
       ],
+      EcrPrintAt? printAt = EcrPrintAt.cardScreen,
       String secureHashKey = '',
     }) =>
         EcrWebServiceMessage.build(
@@ -146,22 +147,32 @@ void main() {
           merchantReference: 'ORD-1001',
           transactionDateTime: '20260826120654',
           customFields: customFields,
+          printAt: printAt,
         );
 
     test('sale carries customField as an ordered JSON object string', () {
       expect(
         wsBuild(EcrTransactionType.sale).$2['customField'],
-        '{"Table":"12","Waiter":"Ali"}',
+        '{"printAt":1,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}',
       );
     });
 
-    test('sale with no custom fields leaves the key out', () {
+    test('sale with no custom fields leaves the key out, printAt or not', () {
       expect(
         wsBuild(
           EcrTransactionType.sale,
           customFields: const <EcrCustomField>[],
         ).$2.containsKey('customField'),
         isFalse,
+      );
+      // printAt travels inside customField only: never a top-level key.
+      expect(wsBuild(EcrTransactionType.sale).$2.containsKey('printAt'), isFalse);
+    });
+
+    test('sale with no printAt sends only the fields', () {
+      expect(
+        wsBuild(EcrTransactionType.sale, printAt: null).$2['customField'],
+        '{"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}',
       );
     });
 
@@ -187,14 +198,14 @@ void main() {
           wsBuild(EcrTransactionType.sale, secureHashKey: key).$2;
       expect(
         WebServiceSecureHash.payloadString(body),
-        contains('customField={"Table":"12","Waiter":"Ali"}'),
+        contains('customField={"printAt":1,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}'),
       );
       expect(
         body[WebServiceSecureHash.field],
         WebServiceSecureHash.signBody(body, key),
       );
       final Map<String, Object?> tampered = Map<String, Object?>.of(body)
-        ..['customField'] = '{"Table":"13","Waiter":"Ali"}';
+        ..['customField'] = '{"printAt":1,"fields":[{"label":"Table","value":"13"},{"label":"Waiter","value":"Ali"}]}';
       expect(
         WebServiceSecureHash.signBody(tampered, key),
         isNot(body[WebServiceSecureHash.field]),

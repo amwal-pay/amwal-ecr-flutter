@@ -56,6 +56,7 @@ final class EcrMessage {
     String originalReference = '',
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
     DateTime? now,
   }) {
@@ -89,7 +90,7 @@ final class EcrMessage {
     // A sale's only, and before signing: it is a top-level string, so the
     // signature covers it like any other field.
     final String? customField = type == EcrTransactionType.sale
-        ? encodeCustomFields(customFields)
+        ? encodeCustomFields(customFields, printAt: printAt)
         : null;
     if (customField != null) {
       body[customFieldWireKey] = customField;

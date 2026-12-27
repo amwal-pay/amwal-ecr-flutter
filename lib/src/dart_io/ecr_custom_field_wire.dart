@@ -6,28 +6,32 @@ import '../model/ecr_custom_field.dart';
 /// and Web Service bodies alike.
 const String customFieldWireKey = 'customField';
 
-/// [fields] as the wire's `customField` value — a JSON object written as a
-/// string, `{"Table":"12","Waiter":"Ali"}` — or null when there are none, so
-/// the key is left out rather than sent as `""` or `"{}"`.
+/// [fields] and [printAt] as the wire's `customField` value — a JSON object
+/// written as a string,
+/// `{"printAt":3,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}`
+/// — or null when there are no fields, so the key is left out (whatever
+/// [printAt] says) rather than sent as `""` or an empty list.
 ///
-/// Built pair by pair rather than from a map: the order of the keys is the
-/// order the terminal prints them in, and the text is the only thing that
-/// carries it. Each label and value goes through the standard JSON string
-/// encoder, so quotes, backslashes and non-ASCII text are escaped exactly as a
-/// JSON parser expects. Compact: no spaces.
+/// `printAt` comes first and only when set; left out, the terminal shows the
+/// fields on the card screen. `fields` is an array, so its order is the order
+/// the terminal shows and prints them in; each entry is exactly `label` and
+/// `value`. Strings go through the standard JSON encoder, so quotes,
+/// backslashes and non-ASCII text are escaped exactly as a JSON parser
+/// expects. Compact: no spaces.
 ///
 /// A top-level string on purpose: the secure hash signs top-level scalars, so
-/// it signs this one with no change to the signing code.
-String? encodeCustomFields(List<EcrCustomField> fields) {
+/// it signs this one — `printAt` included — with no change to the signing
+/// code.
+String? encodeCustomFields(
+  List<EcrCustomField> fields, {
+  EcrPrintAt? printAt,
+}) {
   if (fields.isEmpty) return null;
-  final StringBuffer buffer = StringBuffer('{');
-  for (int i = 0; i < fields.length; i++) {
-    if (i > 0) buffer.write(',');
-    buffer
-      ..write(jsonEncode(fields[i].label))
-      ..write(':')
-      ..write(jsonEncode(fields[i].value));
-  }
-  buffer.write('}');
-  return buffer.toString();
+  return jsonEncode(<String, Object>{
+    if (printAt != null) 'printAt': printAt.wire,
+    'fields': <Map<String, String>>[
+      for (final EcrCustomField field in fields)
+        <String, String>{'label': field.label, 'value': field.value},
+    ],
+  });
 }

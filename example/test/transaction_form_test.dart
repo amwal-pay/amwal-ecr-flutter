@@ -80,6 +80,47 @@ void main() {
       ]);
     });
 
+    test('labels may repeat', () {
+      final (TransactionFormState form, TransactionRequest? request) =
+          saleWith(const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '1'),
+        EcrCustomField(label: 'Table ', value: '2'),
+      ]).validated('TW1');
+
+      expect(form.errors.customFields, isNull);
+      expect(request?.customFields, const <EcrCustomField>[
+        EcrCustomField(label: 'Table', value: '1'),
+        EcrCustomField(label: 'Table', value: '2'),
+      ]);
+    });
+
+    test('one printAt is sent for all of them; unset stays unset', () {
+      final TransactionFormState form = saleWith(const <EcrCustomField>[
+        EcrCustomField(label: 'A', value: '1'),
+        EcrCustomField(label: 'B', value: '2'),
+      ]);
+      expect(form.validated('TW1').$2?.printAt, isNull);
+      for (final EcrPrintAt printAt in EcrPrintAt.values) {
+        expect(
+          form.copyWith(printAt: printAt).validated('TW1').$2?.printAt,
+          printAt,
+        );
+      }
+      // copyWith leaves it alone unless asked, and can set it back to null.
+      final TransactionFormState both = form.copyWith(printAt: EcrPrintAt.both);
+      expect(both.copyWith(amountDigits: '1').printAt, EcrPrintAt.both);
+      expect(both.copyWith(printAt: null).printAt, isNull);
+    });
+
+    test('printAt is not sent without fields', () {
+      final (_, TransactionRequest? request) = TransactionFormState(
+        amountDigits: '1500',
+        printAt: EcrPrintAt.receipt,
+      ).validated('TW1');
+      expect(request?.customFields, isEmpty);
+      expect(request?.printAt, isNull);
+    });
+
     test('blank rows are skipped; none filled sends none', () {
       final (TransactionFormState form, TransactionRequest? request) =
           saleWith(const <EcrCustomField>[
@@ -116,10 +157,6 @@ void main() {
         const <EcrCustomField>[EcrCustomField(label: 'a&b', value: '1')],
         const <EcrCustomField>[EcrCustomField(label: 'Note', value: 'a=b')],
         const <EcrCustomField>[EcrCustomField(label: 'Note', value: 'a\nb')],
-        const <EcrCustomField>[
-          EcrCustomField(label: 'Table', value: '1'),
-          EcrCustomField(label: 'Table ', value: '2'),
-        ],
         <EcrCustomField>[
           for (int i = 0; i < 11; i++)
             EcrCustomField(label: 'L$i', value: '$i'),

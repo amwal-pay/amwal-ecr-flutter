@@ -43,6 +43,7 @@ final class EcrChannelContractTests: XCTestCase {
         XCTAssertEqual("customFields", EcrArgs.customFields)
         XCTAssertEqual("label", EcrCustomFieldKeys.label)
         XCTAssertEqual("value", EcrCustomFieldKeys.value)
+        XCTAssertEqual("printAt", EcrArgs.printAt)
         XCTAssertEqual("status", EcrPrintKeys.status)
         XCTAssertEqual("message", EcrPrintKeys.message)
         XCTAssertEqual("ok", EcrPrintKeys.ok)

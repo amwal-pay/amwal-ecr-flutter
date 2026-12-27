@@ -2,6 +2,7 @@ package com.amwalpay.ecr.flutter
 
 import com.amwalpay.ecr.EcrConfig
 import com.amwalpay.ecr.EcrCustomField
+import com.amwalpay.ecr.EcrPrintAt
 import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -66,6 +67,7 @@ class EcrReferenceAndSigningTest {
             amount: BigDecimal,
             merchantReference: String,
             customFields: List<EcrCustomField>,
+            printAt: EcrPrintAt?,
             receiptTimeout: Int?,
         ): EcrResult {
             calls += "sale"

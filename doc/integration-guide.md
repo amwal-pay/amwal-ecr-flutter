@@ -318,12 +318,18 @@ PIN, the backend authorising. Ninety seconds is not unusual, and the default
 read timeout is 120 seconds on Wi-Fi (and **130 seconds** on Web Service) for that
 reason. Show a spinner, not a countdown.
 
-#### Custom receipt fields
+#### Custom fields
 
-A sale can carry up to ten labelled fields for the terminal to print on its
-receipt — a table number, a waiter, a loyalty id. They print as `Label: Value`,
-in the order given, just above the MERCHANT COPY / CUSTOMER COPY label: two to a
-line when they fit together, otherwise a line each, with long text wrapped:
+A sale can carry up to ten labelled fields — a table number, a waiter, a
+loyalty id — for the terminal to show as `Label: Value`, in the order given.
+Where they appear is one setting for all of them, the sale's `printAt`:
+
+| `printAt`               | Wire | Where                                                                       |
+| ----------------------- | ---- | --------------------------------------------------------------------------- |
+| null (default)          | —    | the terminal's default: the card screen                                     |
+| `EcrPrintAt.cardScreen` | `1`  | under the amount on the card-reading screen, for cashier and customer to check before paying; not printed |
+| `EcrPrintAt.receipt`    | `2`  | on the receipt only                                                         |
+| `EcrPrintAt.both`       | `3`  | on the card-reading screen and on the receipt                               |
 
 ```dart
 final EcrResult result = await terminal.sale(
@@ -333,30 +339,47 @@ final EcrResult result = await terminal.sale(
     EcrCustomField(label: 'Table', value: '12'),
     EcrCustomField(label: 'Waiter', value: 'Ali'),
   ],
+  printAt: EcrPrintAt.both, // leave out for the card screen only
 );
 ```
 
-They are printed in the order given, as `Label: Value`, on the merchant copy,
-the customer copy and any reprint. Printing only: the amount, the backend's
-answer and the result are untouched.
+On the card screen each field has a line of its own below the amount; long
+values wrap and a long list scrolls, with the amount and the payment prompt
+always in view. Arabic and English text are both fine. On the receipt the
+fields print just above the MERCHANT COPY / CUSTOMER COPY label, two to a line
+when they fit together, on the merchant copy, the customer copy and any
+reprint. Display and printing only: the amount, the backend's answer and the
+result are untouched. With no fields the sale looks exactly as before, and
+`printAt` is not sent.
 
 | Rule      | Limit                                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------- |
 | Fields    | at most `EcrCustomField.maxFields` (10)                                                            |
-| Label     | 1–`maxLabelLength` (50) characters after trimming; unique within the sale (case-sensitive)         |
+| Label     | 1–`maxLabelLength` (50) characters after trimming; labels may repeat                               |
 | Value     | 0–`maxValueLength` (250) characters; empty is allowed                                              |
 | Neither   | may contain `&`, `=` or a control character (newline and tab included)                             |
+| `printAt` | null, or an `EcrPrintAt` (always 1, 2 or 3 on the wire); a sale's only                             |
 
 Lengths count UTF-16 code units (`String.length`). A field that breaks a rule
-throws `EcrArgumentError` before anything is sent. Long text wraps on the
-receipt rather than being cut.
+throws `EcrArgumentError` before anything is sent. Long text wraps rather than
+being cut.
 
 **Sale only, and not over app to app.** Over Wi‑Fi, USB cable and Web Service
-they travel as the request's `customField`, a JSON object in a string
-(`"{\"Table\":\"12\",\"Waiter\":\"Ali\"}"`), signed with the rest of the
-message. The app-to-app host does not forward them, and the payment app ignores
-them there. A terminal that cannot read the field answers response code `30`
-(`EcrResponseCode.formatError`) and starts nothing — fix the field and send a
+they travel as the request's `customField`, a JSON **object** in a string,
+signed with the rest of the message: `printAt` first and only when set, then
+`fields`, an array in the order given whose entries are exactly `label` and
+`value`:
+
+```json
+"customField": "{\"printAt\":3,\"fields\":[{\"label\":\"Table\",\"value\":\"12\"},{\"label\":\"Waiter\",\"value\":\"Ali\"}]}"
+```
+
+The app-to-app host does not forward them, and the payment app ignores them
+there. A terminal that cannot read the field — the old `{"Label":"Value"}`
+form, an unknown key at either level (a `printAt` inside an entry included),
+more than 10 entries, an entry that is not an object, a bad label or value, or
+a `printAt` that is not the integer 1, 2 or 3 — answers response code `30`
+(`EcrResponseCode.formatError`) and starts nothing: fix the field and send a
 new sale.
 
 #### How long the result stays on screen

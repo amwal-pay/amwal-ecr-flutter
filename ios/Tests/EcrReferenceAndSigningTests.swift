@@ -50,6 +50,7 @@ final class EcrReferenceAndSigningTests: XCTestCase {
             amount: Decimal,
             merchantReference: String,
             customFields: [EcrCustomField],
+            printAt: EcrPrintAt?,
             receiptTimeout: Int?
         ) throws -> EcrResult {
             calls.append("sale")

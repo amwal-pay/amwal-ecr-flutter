@@ -140,7 +140,7 @@ checkable claim rather than an assurance.
 | Operation | Android | iOS | Windows | Notes |
 |---|---|---|---|---|
 | `isReachable` / `probeReachability` | ✔ | ✔ | ✔ | Bounded by `probeTimeout`; app-to-app probes install/willingness |
-| `sale` | ✔ | ✔ | ✔ | Optional `customFields` (≤10, printed on the receipt) over Wi‑Fi, USB cable and Web Service; not app to app. Optional `receiptTimeout` (1–60 s) |
+| `sale` | ✔ | ✔ | ✔ | Optional `customFields` (≤10) and one `printAt` for all of them (card screen — the default — receipt, or both) over Wi‑Fi, USB cable and Web Service; not app to app. Optional `receiptTimeout` (1–60 s) |
 | `voidTransaction` | ✔ | ✔ | ✔ | Optional `receiptTimeout` (1–60 s) |
 | `refund` | ✔ | ✔ | ✔ | Optional `receiptTimeout` (1–60 s) |
 | `inquire` | ✔ | ✔ | ✔ | Answered while the terminal is busy |

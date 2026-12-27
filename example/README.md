@@ -11,10 +11,13 @@ amwal_ecr:
 Platforms: **Android**, **iOS**, and **Windows** (Wi‑Fi + Web Service; USB
 cable and app to app are Android-only).
 
-A sale can carry **custom receipt fields**: **Add field** adds a label/value
-row (up to 10), printed by the terminal in that order just above the MERCHANT
-COPY / CUSTOMER COPY label. The form checks them before sending. Not offered
-for app to app.
+A sale can carry **custom fields**: **Add field** adds a label/value row (up
+to 10; labels may repeat), shown by the terminal in that order. Once there is a
+row, **Custom fields shown on** picks where all of them go — **Default (card
+screen)** (no `printAt` sent), **Card screen** (`1`, under the amount on the
+card-reading screen), **Receipt** (`2`, just above the MERCHANT COPY /
+CUSTOMER COPY label) or **Both** (`3`). The form checks them before sending.
+Not offered for app to app.
 
 Sale, void and refund have an optional **Result screen (seconds)** field, 1 to
 60: how long the terminal keeps the result up before it goes back to idle.

@@ -123,7 +123,8 @@ abstract final class EcrArgs {
   /// width must be exactly 384 px.
   static const String receiptImage = 'receiptImage';
 
-  /// Labelled lines for the sale receipt, [EcrMethods.sale] only.
+  /// A sale's labelled fields, [EcrMethods.sale] only. Where they are shown is
+  /// [printAt].
   ///
   /// A **list** of `{label, value}` maps ([EcrCustomFieldKeys]), in the order
   /// they are printed — never a map keyed by label: Android's `HashMap` and
@@ -131,6 +132,13 @@ abstract final class EcrArgs {
   /// caller passed none. The host forwards it to the native SDK, which sends
   /// it as the wire's `customField`; the app-to-app port ignores it.
   static const String customFields = 'customFields';
+
+  /// Where the terminal shows a sale's [customFields] — one setting for all of
+  /// them: `EcrPrintAt.wire`, an `int` 1 (card screen), 2 (receipt) or 3
+  /// (both), or null for the terminal's default (card screen).
+  /// [EcrMethods.sale] only; null on every other call. The native SDK sends it
+  /// inside the wire's `customField`, and only when there are fields.
+  static const String printAt = 'printAt';
 
   /// Seconds the terminal keeps the result screen up, an `int` from 1 to 60,
   /// or null for the terminal's default. [EcrMethods.sale],
@@ -152,6 +160,7 @@ abstract final class EcrArgs {
     originalMerchantReference,
     receiptImage,
     customFields,
+    printAt,
     receiptTimeout,
   ];
 }

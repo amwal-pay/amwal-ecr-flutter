@@ -62,6 +62,7 @@ final class LanEcrClient {
     String originalDate = '',
     String merchantReference = '',
     List<EcrCustomField> customFields = const <EcrCustomField>[],
+    EcrPrintAt? printAt,
     int? receiptTimeout,
   }) async {
     final EcrMessage message = EcrMessage.build(
@@ -74,6 +75,7 @@ final class LanEcrClient {
       originalDate: originalDate,
       merchantReference: merchantReference,
       customFields: customFields,
+      printAt: printAt,
       receiptTimeout: receiptTimeout,
     );
 

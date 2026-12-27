@@ -2,6 +2,7 @@ package com.amwalpay.ecr.flutter
 
 import com.amwalpay.ecr.EcrConfig
 import com.amwalpay.ecr.EcrCustomField
+import com.amwalpay.ecr.EcrPrintAt
 import com.amwalpay.ecr.EcrInquiry
 import com.amwalpay.ecr.EcrReceipt
 import com.amwalpay.ecr.EcrReceiptClosed
@@ -53,6 +54,7 @@ class EcrCallHandlerTest {
         var lastmerchantReference: String? = null
         var lastOriginalReference: String? = null
         var lastCustomFields: List<EcrCustomField>? = null
+        var lastPrintAt: EcrPrintAt? = null
         val receiptTimeouts = mutableListOf<Int?>()
 
         private suspend fun waitIfHeld() {
@@ -80,10 +82,12 @@ class EcrCallHandlerTest {
             amount: BigDecimal,
             merchantReference: String,
             customFields: List<EcrCustomField>,
+            printAt: EcrPrintAt?,
             receiptTimeout: Int?,
         ): EcrResult {
             calls += "sale"
             receiptTimeouts += receiptTimeout
+            lastPrintAt = printAt
             lastAmount = amount
             lastmerchantReference = merchantReference
             lastCustomFields = customFields
@@ -346,6 +350,47 @@ class EcrCallHandlerTest {
     }
 
     @Test
+    fun `a sale's printAt reaches the terminal, absent is null`() =
+        runTest(UnconfinedTestDispatcher()) {
+            for ((sent, expected) in listOf<Pair<Any?, EcrPrintAt?>>(
+                1 to EcrPrintAt.CARD_SCREEN,
+                2 to EcrPrintAt.RECEIPT,
+                3L to EcrPrintAt.BOTH,
+                null to null,
+            )) {
+                val terminal = FakeTerminal()
+                val reply = RecordingReply()
+
+                handlerFor(terminal, this).handle(
+                    EcrMethods.SALE,
+                    args() + (EcrArgs.PRINT_AT to sent),
+                    reply,
+                )
+
+                assertEquals(expected, terminal.lastPrintAt, "$sent")
+                assertEquals(1, reply.answerCount, "$sent")
+            }
+        }
+
+    @Test
+    fun `a malformed printAt is refused before anything is sent`() =
+        runTest(UnconfinedTestDispatcher()) {
+            for (bad in listOf<Any>(0, 4, "1", 1.0)) {
+                val terminal = FakeTerminal()
+                val reply = RecordingReply()
+
+                handlerFor(terminal, this).handle(
+                    EcrMethods.SALE,
+                    args() + (EcrArgs.PRINT_AT to bad),
+                    reply,
+                )
+
+                assertEquals(EcrErrorCodes.INVALID_ARGUMENT, reply.errors.single().first, "$bad")
+                assertEquals(emptyList<String>(), terminal.calls)
+            }
+        }
+
+    @Test
     fun `malformed custom fields are refused before anything is sent`() =
         runTest(UnconfinedTestDispatcher()) {
             for (bad in listOf<Any>(
@@ -587,6 +632,7 @@ class EcrCallHandlerTest {
                     amount: BigDecimal,
                     merchantReference: String,
                     customFields: List<EcrCustomField>,
+                    printAt: EcrPrintAt?,
                     receiptTimeout: Int?,
                 ): EcrResult =
                     throw IllegalStateException("the SDK fell over")

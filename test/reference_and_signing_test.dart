@@ -296,10 +296,6 @@ void main() {
         'customFields[0].value: must not contain ': <EcrCustomField>[
           field('Note', 'del\u007F'),
         ],
-        'customFields[1].label: "Table" is already used': <EcrCustomField>[
-          field('Table'),
-          field(' Table'),
-        ],
       };
       for (final MapEntry<String, List<EcrCustomField>> c in cases.entries) {
         expect(
@@ -315,6 +311,64 @@ void main() {
         );
       }
       expect(host.calls, isEmpty);
+    });
+
+    test('labels may repeat, trimmed or not', () async {
+      host.answer(EcrMethods.sale, approvedPayload());
+
+      await terminalWith(EcrConfig()).sale(
+        EcrAmount.parse('1.500'),
+        customFields: <EcrCustomField>[field('Table', '1'), field(' Table', '2')],
+      );
+
+      expect(
+        host.argumentsOf(EcrMethods.sale)[EcrArgs.customFields],
+        <Object?>[
+          <Object?, Object?>{'label': 'Table', 'value': '1'},
+          <Object?, Object?>{'label': 'Table', 'value': '2'},
+        ],
+      );
+    });
+
+    test('printAt crosses the channel as one top-level int, absent as null',
+        () async {
+      for (final EcrPrintAt? printAt in <EcrPrintAt?>[
+        null,
+        ...EcrPrintAt.values,
+      ]) {
+        host.answer(EcrMethods.sale, approvedPayload());
+
+        await terminalWith(EcrConfig()).sale(
+          EcrAmount.parse('1.500'),
+          customFields: <EcrCustomField>[field('Table')],
+          printAt: printAt,
+        );
+
+        final Map<Object?, Object?> args = host.calls
+            .lastWhere((c) => c.method == EcrMethods.sale)
+            .arguments as Map<Object?, Object?>;
+        expect(args[EcrArgs.printAt], printAt?.wire, reason: '$printAt');
+        expect(
+          args[EcrArgs.customFields],
+          <Object?>[
+            <Object?, Object?>{'label': 'Table', 'value': 'v'},
+          ],
+          reason: 'printAt is never per entry',
+        );
+      }
+    });
+
+    test('printAt wire values are the contract\'s', () {
+      expect(
+        EcrPrintAt.values.map((EcrPrintAt p) => p.wire),
+        <int>[1, 2, 3],
+      );
+      expect(EcrPrintAt.fromWire(1), EcrPrintAt.cardScreen);
+      expect(EcrPrintAt.fromWire(2), EcrPrintAt.receipt);
+      expect(EcrPrintAt.fromWire(3), EcrPrintAt.both);
+      for (final int? bad in <int?>[null, 0, 4, -1]) {
+        expect(EcrPrintAt.fromWire(bad), isNull, reason: '$bad');
+      }
     });
 
     test('labels differing only in case are distinct', () async {
@@ -366,6 +420,14 @@ void main() {
           EcrTransactionType.voidTransaction,
           receiptNumber: '12',
           customFields: <EcrCustomField>[field('Table')],
+        ),
+        throwsA(isA<EcrArgumentError>()),
+      );
+      expect(
+        () => terminal.run(
+          EcrTransactionType.voidTransaction,
+          receiptNumber: '12',
+          printAt: EcrPrintAt.receipt,
         ),
         throwsA(isA<EcrArgumentError>()),
       );

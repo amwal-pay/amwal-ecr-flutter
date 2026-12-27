@@ -2,6 +2,7 @@ package com.amwalpay.ecr.flutter
 
 import android.app.Activity
 import com.amwalpay.ecr.EcrCustomField
+import com.amwalpay.ecr.EcrPrintAt
 import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -127,9 +128,10 @@ internal class EcrCallHandler(
     private fun sale(call: Call, reply: EcrReply) {
         val amount = call.requiredAmount()
         val customFields = call.customFields
+        val printAt = call.printAt
         val receiptTimeout = call.receiptTimeout
         call.run(reply, EcrMapping::result) {
-            it.sale(amount, call.merchantReference, customFields, receiptTimeout)
+            it.sale(amount, call.merchantReference, customFields, printAt, receiptTimeout)
         }
     }
 
@@ -474,7 +476,7 @@ internal class EcrCallHandler(
         /**
          * A sale's custom fields, in the order Dart sent them. Absent or empty
          * is none. Dart has already checked the rules (count, lengths,
-         * characters, unique labels) before the call; the SDK's `sale` checks
+         * characters) before the call; the SDK's `sale` checks
          * them again, exactly as it does the merchant reference.
          */
         val customFields: List<EcrCustomField>
@@ -490,6 +492,23 @@ internal class EcrCallHandler(
                     )
                 }
                 else -> throw EcrInvalidArgument("\"${EcrArgs.CUSTOM_FIELDS}\" must be a list")
+            }
+
+        /**
+         * Where the terminal shows a sale's custom fields, or null for its
+         * default (card screen). Dart sends an `int` 1–3 (maybe widened to
+         * `Long`); anything else is a broken call, refused rather than sent.
+         */
+        val printAt: EcrPrintAt?
+            get() {
+                val raw = map[EcrArgs.PRINT_AT] ?: return null
+                val wire = when (raw) {
+                    is Int -> raw
+                    is Long -> raw.toInt().takeIf { it.toLong() == raw }
+                    else -> null
+                }
+                return wire?.let { EcrPrintAt.fromWire(it) }
+                    ?: throw EcrInvalidArgument("\"${EcrArgs.PRINT_AT}\" must be 1, 2 or 3")
             }
 
         /**
